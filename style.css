@@ -1,0 +1,320 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background: #2b1e38;
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+  display: flex;
+  justify-content: center;
+  min-height: 100vh;
+  color: #4a355c;
+}
+
+#app {
+  width: 100%;
+  max-width: 430px;
+  background: linear-gradient(180deg, #fff0f7 0%, #f3e8ff 100%);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 0 20px rgba(0, 0, 0, 0.4);
+}
+
+header {
+  background: linear-gradient(90deg, #ff7eb3, #b57edc);
+  color: white;
+  padding: 12px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: bold;
+  font-size: 14px;
+}
+
+.currency {
+  background: rgba(0, 0, 0, 0.25);
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 13px;
+}
+
+.screen {
+  display: none;
+  padding: 12px;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+}
+
+.screen.active {
+  display: flex;
+}
+
+h2 { font-size: 16px; text-align: center; color: #8a3ffc; }
+h3 { font-size: 13px; margin-bottom: 6px; }
+
+.hero-card {
+  background: white;
+  border-radius: 14px;
+  padding: 12px;
+  text-align: center;
+  border: 2px solid #ffc2e2;
+}
+
+.hero-emoji { font-size: 36px; }
+.hero-card p { font-size: 12px; margin-top: 4px; color: #6e5a80; }
+
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.chara-card {
+  background: white;
+  border: 2px solid #e0c3fc;
+  border-radius: 12px;
+  padding: 8px;
+  text-align: center;
+}
+
+.chara-card.selected {
+  border-color: #ff5ca8;
+  background: #fff5fa;
+}
+
+.detail-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.detail-card {
+  background: white;
+  border: 2px solid #e0c3fc;
+  border-radius: 12px;
+  padding: 10px;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.detail-card.selected {
+  border-color: #ff5ca8;
+  background: #fff5fa;
+}
+
+.detail-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: bold;
+  margin-bottom: 4px;
+}
+
+button {
+  border: none;
+  border-radius: 12px;
+  padding: 12px;
+  font-size: 14px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.menu-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.btn-main { background: linear-gradient(90deg, #ff6cab, #7366ff); color: white; }
+.btn-sub { background: white; color: #8a3ffc; border: 2px solid #d0b3ff; }
+.btn-gacha { background: linear-gradient(90deg, #ff9a44, #fc6076); color: white; }
+.btn-back { background: #e2d4f0; color: #4a355c; margin-top: auto; padding: 10px; }
+
+.list-container { display: flex; flex-direction: column; gap: 8px; }
+.stage-item {
+  background: white;
+  border-radius: 12px;
+  padding: 12px;
+  border: 2px solid #d8b4fe;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* バトル画面 */
+.enemy-area {
+  background: white;
+  border-radius: 14px;
+  padding: 10px;
+  text-align: center;
+  border: 2px solid #d8b4fe;
+  position: relative;
+}
+
+.enemy-intent {
+  background: #fef3c7;
+  color: #b45309;
+  border: 1px solid #f59e0b;
+  font-size: 11px;
+  font-weight: bold;
+  padding: 3px 8px;
+  border-radius: 8px;
+  margin-bottom: 4px;
+  display: inline-block;
+}
+
+.enemy-emoji { font-size: 46px; margin: 2px 0; }
+
+.status-tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 3px;
+  margin: 2px 0;
+}
+
+.tag {
+  font-size: 9px;
+  padding: 1px 5px;
+  border-radius: 6px;
+  font-weight: bold;
+  background: #ede9fe;
+  color: #6d28d9;
+}
+
+.tag.debuff { background: #fee2e2; color: #b91c1c; }
+.tag.buff { background: #dcfce7; color: #15803d; }
+
+.bar-bg {
+  width: 100%;
+  height: 8px;
+  background: #eee;
+  border-radius: 4px;
+  overflow: hidden;
+  margin: 3px 0;
+}
+
+.bar-fill { height: 100%; background: #4ade80; transition: width 0.2s; }
+.enemy-fill { background: #f43f5e; }
+.mp-fill { background: #38bdf8; }
+.bar-text { font-size: 11px; font-weight: bold; }
+
+.battle-log {
+  background: rgba(255, 255, 255, 0.92);
+  border-radius: 10px;
+  padding: 8px;
+  font-size: 12px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border: 1px solid #e9d5ff;
+  line-height: 1.35;
+}
+
+.battle-party {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+.battle-unit {
+  background: white;
+  border-radius: 10px;
+  padding: 5px 3px;
+  text-align: center;
+  border: 2px solid #e9d5ff;
+  font-size: 10px;
+}
+
+.battle-unit.active-unit { border-color: #ff5ca8; background: #fff0f7; }
+.battle-unit.dead { opacity: 0.35; }
+
+.command-panel, .target-selector {
+  background: white;
+  border-radius: 14px;
+  padding: 10px;
+  margin-top: auto;
+  border: 2px solid #ffc2e2;
+}
+
+.turn-label { font-size: 12px; font-weight: bold; text-align: center; color: #ff5ca8; }
+.ability-label { font-size: 10px; text-align: center; color: #7c2ae8; margin-bottom: 6px; }
+
+.command-buttons-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+
+.cmd-btn {
+  padding: 8px 4px;
+  font-size: 11px;
+  line-height: 1.3;
+  color: white;
+}
+
+.cmd-btn.atk { background: #ff7eb3; }
+.cmd-btn.skl1 { background: #9333ea; }
+.cmd-btn.skl2 { background: #ec4899; }
+
+.target-buttons {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.target-btn {
+  background: #f3e8ff;
+  color: #581c87;
+  border: 2px solid #c084fc;
+  padding: 8px;
+  font-size: 12px;
+}
+
+.btn-cancel {
+  width: 100%;
+  background: #e5e7eb;
+  color: #374151;
+  padding: 8px;
+  font-size: 12px;
+}
+
+.gacha-banner {
+  background: white;
+  border-radius: 16px;
+  padding: 18px;
+  text-align: center;
+  border: 2px solid #ffd166;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.gacha-icon { font-size: 44px; }
+.gacha-result { text-align: center; min-height: 130px; }
+
+.chara-img {
+  object-fit: cover;
+  border-radius: 50%;
+  border: 2px solid #ffb3d9;
+  background: #fff;
+  vertical-align: middle;
+}
+

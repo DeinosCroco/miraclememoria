@@ -1,0 +1,178 @@
+const CHARACTERS = [
+  {
+    id: "c001",
+    name: "わかな",
+    rarity: "SSR",
+    emoji: "💜",
+    image: "images/wakana.png",
+    hp: 120,
+    mp: 60,
+    atk: 26,
+    crit: 15,
+    normal: { name: "レイピア", type: "damage", power: 1.2, desc: "中倍率の突き攻撃" },
+    skill1: {
+      name: "先に見た未来",
+      mpCost: 20,
+      target: "ally",
+      effect: "abs_evade",
+      turns: 2,
+      desc: "任意の味方1人に絶対回避(2T)を付与"
+    },
+    skill2: {
+      name: "約束された未来",
+      mpCost: 20,
+      target: "ally",
+      effect: "abs_hit",
+      turns: 2,
+      desc: "任意の味方1人に絶対命中(2T)を付与"
+    },
+    ability: {
+      name: "巻き戻した時計",
+      type: "foresight",
+      desc: "敵の次の行動が見える"
+    }
+  },
+  {
+    id: "c002",
+    name: "メイリン",
+    rarity: "SSR",
+    emoji: "🩷",
+    image: "images/meirin.png",
+    hp: 145,
+    mp: 50,
+    atk: 32,
+    crit: 15,
+    normal: { name: "拳", type: "damage", power: 1.5, desc: "高倍率の打撃攻撃" },
+        skill1: {
+      name: "ドーピング剤",
+      mpCost: 25,
+      target: "self",
+      effect: "doping",
+      turns: 10,
+      maxUses: 1,
+      desc: "ターン消費なしで10T攻撃力大幅UP＋不眠（1回まで）"
+    },
+    skill2: {
+      name: "肉まん",
+      mpCost: 10,
+      target: "self",
+      effect: "nikuman",
+      heal: 45,
+      maxUses: 5,
+      desc: "自身のHP小回復（バトル中5回まで）"
+    },
+    ability: {
+      name: "マイペース気功",
+      type: "meirin_passive",
+      desc: "攻撃+25%、会心-10%、毎ターン5%で睡眠(復帰時HP小回復)"
+    }
+  },
+  {
+    id: "c003",
+    name: "ももこ",
+    rarity: "SSR",
+    emoji: "💙",
+    image: "images/momoko.png",
+    hp: 115,
+    mp: 65,
+    atk: 28,
+    crit: 20,
+    normal: { name: "ナイフアロー", type: "damage", power: 1.2, desc: "中倍率の投擲攻撃" },
+    skill1: {
+      name: "認識阻害",
+      mpCost: 25,
+      target: "ally",
+      effect: "stealth_blind",
+      turns: 5,
+      desc: "味方1人に不可視(5T)＋敵全体に認識不可(5T)"
+    },
+    skill2: {
+      name: "木を見て森を見ず",
+      mpCost: 25,
+      target: "ally",
+      effect: "taunt_blind",
+      turns: 3,
+      desc: "味方1人を注目(3T)＋敵全体を認識不可(3T)"
+    },
+    ability: {
+      name: "死角からの一撃",
+      type: "blind_killer",
+      desc: "認識不可状態の敵へのダメージ+50%"
+    }
+  },
+  {
+    id: "c004",
+    name: "マナ",
+    rarity: "SSR",
+    emoji: "🤍",
+    image: "images/mana.png",
+    hp: 170,
+    mp: 55,
+    atk: 18,
+    crit: 10,
+    normal: { name: "盾", type: "shield_guard", power: 0, desc: "攻撃せず、次に受けるダメージを50%軽減" },
+    skill1: {
+      name: "かわいいバリア",
+      mpCost: 18,
+      target: "self",
+      effect: "dmg_cut_self",
+      turns: 5,
+      desc: "自身にダメージカット40%(5T)を付与"
+    },
+    skill2: {
+      name: "かわいいお城",
+      mpCost: 30,
+      target: "all_allies",
+      effect: "dmg_cut_all",
+      turns: 5,
+      desc: "味方全体にダメージカット35%(5T)を付与"
+    },
+    ability: {
+      name: "みんなを守るよ！",
+      type: "cover",
+      desc: "味方が単体攻撃を受けた時、代わりに庇う"
+    }
+  }
+];
+
+const STAGES = [
+  {
+    id: 1,
+    name: "第1話：放課後のシャドウ",
+    enemyName: "カゲボウズ",
+    emoji: "👻",
+    enemyHp: 260,
+    enemyAtk: 28,
+    reward: 60,
+    actions: [
+      { name: "シャドウクロー", type: "single", mult: 1.0 },
+      { name: "ダークミスト", type: "all", mult: 0.7 }
+    ]
+  },
+  {
+    id: 2,
+    name: "第2話：遊園地のナイトメア",
+    enemyName: "ダークピエロ",
+    emoji: "🤡",
+    enemyHp: 420,
+    enemyAtk: 38,
+    reward: 100,
+    actions: [
+      { name: "びっくりハンマー", type: "single", mult: 1.2 },
+      { name: "狂気のジャグリング", type: "all", mult: 0.85 }
+    ]
+  },
+  {
+    id: 3,
+    name: "第3話：月夜の魔女決戦",
+    enemyName: "絶望の魔女",
+    emoji: "🧙‍♀️",
+    enemyHp: 650,
+    enemyAtk: 48,
+    reward: 200,
+    actions: [
+      { name: "絶望の黒槍", type: "single", mult: 1.3 },
+      { name: "ナイトメア・ノヴァ", type: "all", mult: 0.9 }
+    ]
+  }
+];
