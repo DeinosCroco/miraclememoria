@@ -2,6 +2,7 @@ const INITIAL_CHARA_IDS = ["c001", "c002", "c003", "c004"];
 
 let state = {
   gems: 300,
+  points: 0,
   ownedIds: [...INITIAL_CHARA_IDS],
   partyIds: [...INITIAL_CHARA_IDS],
   clearedStage: 0
@@ -14,16 +15,46 @@ function saveGame() {
   localStorage.setItem("miramemo_save_v2", JSON.stringify(state));
 }
 
+function ensureCharProgress(id) {
+  if (!state.charData) state.charData = {};
+  if (!state.charData[id]) {
+    state.charData[id] = { lv: 1, exp: 0, awaken: 0, dupes: 0 };
+  }
+  return state.charData[id];
+}
+
+function getCharStats(c) {
+  const p = ensureCharProgress(c.id);
+  const maxLv = Math.min(100, 50 + p.awaken * 10);
+  // レベル1ごとにステータスが約2.5%上昇
+  const mult = 1 + (p.lv - 1) * 0.025;
+  return {
+    lv: p.lv,
+    exp: p.exp,
+    nextExp: p.lv * 100,
+    maxLv: maxLv,
+    awaken: p.awaken,
+    dupes: p.dupes,
+    hp: Math.floor(c.hp * mult),
+    mp: Math.floor(c.mp * (1 + (p.lv - 1) * 0.01)),
+    atk: Math.floor(c.atk * mult)
+  };
+}
+
 function loadGame() {
   const saved = localStorage.getItem("miramemo_save_v2");
   if (saved) {
     state = JSON.parse(saved);
   }
-  // 初期4人が未所持の場合は自動で追加（セーブデータ引き継ぎ対策）
+  if (!state.charData) state.charData = {};
+  if (!state.items) state.items = { exp_s: 2, exp_m: 0, exp_l: 0 };
+  if (state.points === undefined) state.points = 0;
+
   INITIAL_CHARA_IDS.forEach(id => {
     if (!state.ownedIds.includes(id)) {
       state.ownedIds.push(id);
     }
+    ensureCharProgress(id);
   });
 }
 
@@ -36,6 +67,8 @@ function showScreen(screenId) {
   if (screenId === "screen-stage") renderStages();
   if (screenId === "screen-party") renderPartyEdit();
   if (screenId === "screen-gacha") renderGachaScreen();
+  if (screenId === "screen-train") renderTrainScreen();
+  if (screenId === "screen-shop") renderShopScreen();
 }
 
 function getChara(id) {
@@ -64,22 +97,29 @@ function renderHome() {
 
 function renderPartyEdit() {
   const list = document.getElementById("party-edit-list");
+  if (!list) return;
+
   list.innerHTML = state.ownedIds.map(id => {
     const c = getChara(id);
     if (!c) return "";
+    const st = getCharStats(c);
     const isSelected = state.partyIds.includes(id);
-    return `<div class="detail-card ${isSelected ? "selected" : ""}" onclick="toggleParty('${id}')">
-      <div class="detail-header">
-        <span>${getCharaIcon(c, 36)} ${c.name}</span>
-        <span style="margin-left:auto; font-size:11px; color:#ff5ca8;">${isSelected ? "【編成中】" : "タップで編成"}</span>
-      </div>
-      <div>HP:${c.hp} / MP:${c.mp} / 攻撃:${c.atk}</div>
-      <div><strong>通常:</strong> ${c.normal.name}（${c.normal.desc}）</div>
-      <div><strong>スキル1:</strong> ${c.skill1.name} [MP${c.skill1.mpCost}] - ${c.skill1.desc}</div>
-      <div><strong>スキル2:</strong> ${c.skill2.name} [MP${c.skill2.mpCost}] - ${c.skill2.desc}</div>
-      ${c.duetSkill ? `<div><strong>魔法重奏:</strong> ${c.duetSkill.name} [MP${c.duetSkill.mpCost}] - ${c.duetSkill.desc}</div>` : ""}
-      <div><strong>アビリティ:</strong> ${c.ability.name}（${c.ability.desc}）</div>
-    </div>`;
+    const duetHtml = c.duetSkill
+      ? '<div><strong>魔法重奏:</strong> ' + c.duetSkill.name + ' [MP' + c.duetSkill.mpCost + '] - ' + c.duetSkill.desc + '</div>'
+      : "";
+
+    return '<div class="detail-card ' + (isSelected ? "selected" : "") + '" onclick="toggleParty(\'' + id + '\')">' +
+      '<div class="detail-header">' +
+        '<span>' + getCharaIcon(c, 36) + ' ' + c.name + '（Lv.' + st.lv + '）</span>' +
+        '<span style="margin-left:auto; font-size:11px; color:#ff5ca8;">' + (isSelected ? "【編成中】" : "タップで編成") + '</span>' +
+      '</div>' +
+      '<div>HP:' + st.hp + ' / MP:' + st.mp + ' / 攻撃:' + st.atk + '</div>' +
+      '<div><strong>通常:</strong> ' + c.normal.name + '（' + c.normal.desc + '）</div>' +
+      '<div><strong>スキル1:</strong> ' + c.skill1.name + ' [MP' + c.skill1.mpCost + '] - ' + c.skill1.desc + '</div>' +
+      '<div><strong>スキル2:</strong> ' + c.skill2.name + ' [MP' + c.skill2.mpCost + '] - ' + c.skill2.desc + '</div>' +
+      duetHtml +
+      '<div><strong>アビリティ:</strong> ' + c.ability.name + '（' + c.ability.desc + '）</div>' +
+    '</div>';
   }).join("");
 }
 
@@ -100,17 +140,39 @@ function renderStages() {
   const list = document.getElementById("stage-list");
   list.innerHTML = STAGES.map(st => {
     const unlocked = st.id <= state.clearedStage + 1;
+    const btnAttr = unlocked ? `onclick="startBattle(${st.id}, false)"` : "disabled";
+    const btnText = unlocked ? "出撃" : "未解放";
+    const enemyNames = st.enemies.map(e => e.name).join("・");
     return `<div class="stage-item">
-      <div>
-        <strong>${st.name}</strong><br>
-        <small>敵: ${st.enemies.map(e => e.name).join("・")} / 報酬: 💎${st.reward}</small>
-      </div>
-      <button class="btn-main" style="padding:8px 14px; font-size:13px;" 
-        ${unlocked ? `onclick="startBattle(${st.id})"` : "disabled"}>
-        ${unlocked ? "出撃" : "未解放"}
-      </button>
+      <div><strong>${st.name}</strong><br><small>敵: ${enemyNames} / 報酬: 💎${st.reward}</small></div>
+      <button class="btn-main" style="padding:8px 14px; font-size:13px;" ${btnAttr}>${btnText}</button>
     </div>`;
   }).join("");
+
+  const trainList = document.getElementById("train-dungeon-list");
+  if (trainList) {
+    trainList.innerHTML = TRAIN_DUNGEONS.map(td => {
+      const dropItem = EXP_ITEMS.find(i => i.id === td.dropItemId);
+      return `<div class="stage-item">
+        <div><strong>${td.name}</strong><br><small>報酬: ${dropItem.emoji}${dropItem.name} ×${td.dropCount}</small></div>
+        <button class="btn-main" style="padding:8px 14px; font-size:13px;" onclick="startTrainBattle('${td.id}')">挑戦</button>
+      </div>`;
+    }).join("");
+  }
+}
+
+function startTrainBattle(trainId) {
+  const td = TRAIN_DUNGEONS.find(t => t.id === trainId);
+  // ストーリーステージと同じ仕組みで育成ダンジョンを開始
+  const tempStage = {
+    id: td.id,
+    name: td.name,
+    isTrainDungeon: true,
+    dropItemId: td.dropItemId,
+    dropCount: td.dropCount,
+    enemies: td.enemies
+  };
+  startBattleWithStageObj(tempStage);
 }
 
 function pickNextEnemyAction(stage) {
@@ -119,6 +181,10 @@ function pickNextEnemyAction(stage) {
 
 function startBattle(stageId) {
   const st = STAGES.find(s => s.id === stageId);
+  startBattleWithStageObj(st);
+}
+
+function startBattleWithStageObj(st) {
   battle = {
     stage: st,
     enemies: st.enemies.map((e, idx) => ({
@@ -131,9 +197,10 @@ function startBattle(stageId) {
       charmTurns: 0,
       nextAction: pickNextEnemyAction(e)
     })),
-    units: state.partyIds.map(id => {
+       units: state.partyIds.map(id => {
       const c = getChara(id);
-      let atk = c.atk;
+      const stStats = getCharStats(c);
+      let atk = stStats.atk;
       let crit = c.crit || 10;
       if (c.ability.type === "meirin_passive") {
         atk = Math.floor(atk * 1.25);
@@ -141,12 +208,14 @@ function startBattle(stageId) {
       }
       return {
         ...c,
-        maxHp: c.hp,
-        currentHp: c.hp,
-        maxMp: c.mp,
-        currentMp: c.mp,
+        lv: stStats.lv,
+        maxHp: stStats.hp,
+        currentHp: stStats.hp,
+        maxMp: stStats.mp,
+        currentMp: stStats.mp,
         battleAtk: atk,
         battleCrit: crit,
+
         usesLeft: {
           skill1: c.skill1.maxUses || 999,
           skill2: c.skill2.maxUses || 999
@@ -229,7 +298,7 @@ function updateBattleUI() {
       tags.push(`<span class="tag buff">軽減</span>`);
     }
 
-    return `<div class="battle-unit ${active} ${dead}">
+    return `<div class="battle-unit ${active} ${dead}" onclick="openUnitDetail(${i})" style="cursor:pointer;">
       <div>${getCharaIcon(u, 44)}</div>
       <div style="font-weight:bold;">${u.name}</div>
       <div class="bar-bg"><div class="bar-fill" style="width:${hpPct}%"></div></div>
@@ -442,12 +511,22 @@ function executeAction(u, key, target) {
 function checkStageClear() {
   if (battle.enemies.every(e => e.currentHp <= 0)) {
     setTimeout(() => {
-      alert("ステージクリア！ 魔導石 💎" + battle.stage.reward + " を獲得！");
+      if (battle.stage.isTrainDungeon) {
+        const item = EXP_ITEMS.find(i => i.id === battle.stage.dropItemId);
+        state.items[item.id] = (state.items[item.id] || 0) + battle.stage.dropCount;
+        saveGame();
+        alert(`育成ダンジョンクリア！\n${item.emoji} ${item.name} ×${battle.stage.dropCount} を獲得！`);
+        showScreen("screen-stage");
+        return;
+      }
+
+      alert(`ステージクリア！ 魔導石 💎${battle.stage.reward} を獲得！`);
       state.gems += battle.stage.reward;
       if (battle.stage.id > state.clearedStage) state.clearedStage = battle.stage.id;
 
       if (battle.stage.id === 3 && !state.ownedIds.includes("c005")) {
         state.ownedIds.push("c005");
+        ensureCharProgress("c005");
         saveGame();
         alert("✨ 新しい魔法少女「イナバ（❤️）」が仲間になった！");
         alert("おや？イナバは魔法重奏《マギアハルモニア》が使えるようです");
@@ -661,31 +740,253 @@ function renderGachaScreen() {
   }
 }
 
-function pullGacha() {
+function pullGacha(times = 1) {
   const pool = getGachaPool();
   if (pool.length === 0) {
     alert("ガチャキャラクターは今後のアップデートで実装予定です！魔導石は大切に保管しておこう。");
     return;
   }
 
-  if (state.gems < 100) return alert("魔導石が足りません！");
-  state.gems -= 100;
+  const cost = 100 * times;
+  if (state.gems < cost) {
+    return alert("魔導石が足りません！（必要: 💎" + cost + "）");
+  }
+  state.gems -= cost;
 
-  const picked = pool[Math.floor(Math.random() * pool.length)];
-  const isNew = !state.ownedIds.includes(picked.id);
-  if (isNew) state.ownedIds.push(picked.id);
+  let results = [];
+  for (let i = 0; i < times; i++) {
+    const picked = pool[Math.floor(Math.random() * pool.length)];
+    const isNew = !state.ownedIds.includes(picked.id);
+    let outcome = "new";
+
+    if (isNew) {
+      state.ownedIds.push(picked.id);
+      ensureCharProgress(picked.id);
+      outcome = "new";
+    } else {
+      const p = ensureCharProgress(picked.id);
+      if (p.awaken + p.dupes >= 5) {
+        state.points += 10;
+        outcome = "point";
+      } else {
+        p.dupes++;
+        outcome = "dupe";
+      }
+    }
+    results.push({ chara: picked, outcome: outcome });
+  }
 
   saveGame();
   document.getElementById("gem-count").textContent = state.gems;
 
-  const newTag = isNew ? "✨NEW!" : "（所持済み）";
-  document.getElementById("gacha-result").innerHTML = '<div class="chara-card selected" style="max-width:260px; margin:0 auto;">' +
-    '<div style="font-size:11px; font-weight:bold; color:#ff5ca8;">' + newTag + '</div>' +
-    '<div style="margin:4px 0;">' + getCharaIcon(picked, 80) + '</div>' +
-    '<div style="font-weight:bold; font-size:15px;">' + picked.name + '</div>' +
-    '<div style="font-size:11px; color:#666; margin-top:4px;">特性: ' + picked.ability.name + '</div>' +
-    '</div>';
+  const resultDiv = document.getElementById("gacha-result");
+
+  if (times === 1) {
+    const r = results[0];
+    let tagText = "✨NEW!";
+    if (r.outcome === "dupe") tagText = "✨覚醒素材 +1";
+    if (r.outcome === "point") tagText = "🎫 交換ポイント +10P";
+
+    resultDiv.innerHTML =
+      '<div class="chara-card selected" style="max-width:260px; margin:0 auto;">' +
+        '<div style="font-size:11px; font-weight:bold; color:#ff5ca8;">' + tagText + '</div>' +
+        '<div style="margin:4px 0;">' + getCharaIcon(r.chara, 80) + '</div>' +
+        '<div style="font-weight:bold; font-size:15px;">' + r.chara.name + '</div>' +
+        '<div style="font-size:11px; color:#666; margin-top:4px;">特性: ' + r.chara.ability.name + '</div>' +
+      '</div>';
+  } else {
+    let newCount = 0;
+    let dupeCount = 0;
+    let pointTotal = 0;
+
+    const cardsHtml = results.map((r, idx) => {
+      let tagText = "✨NEW!";
+      let tagColor = "#ec4899";
+      if (r.outcome === "dupe") {
+        tagText = "覚醒素材+1";
+        tagColor = "#8a3ffc";
+        dupeCount++;
+      } else if (r.outcome === "point") {
+        tagText = "🎫 +10P";
+        tagColor = "#d97706";
+        pointTotal += 10;
+      } else {
+        newCount++;
+      }
+
+      return '<div class="gacha-mini-card">' +
+        getCharaIcon(r.chara, 34) +
+        '<div>' +
+          '<div style="font-size:9px; font-weight:bold; color:' + tagColor + ';">' + (idx + 1) + '. ' + tagText + '</div>' +
+          '<div style="font-weight:bold; font-size:11px;">' + r.chara.name + '</div>' +
+        '</div>' +
+      '</div>';
+    }).join("");
+
+    const summaryHtml =
+      '<div style="background:#fff0f7; border:1px solid #ffc2e2; border-radius:8px; padding:6px; margin-bottom:8px; text-align:center; font-size:11px; font-weight:bold; color:#4a355c;">' +
+        '新規: ' + newCount + '人 ／ 覚醒素材: ' + dupeCount + '個 ／ 変換: ' + pointTotal + 'P' +
+      '</div>';
+
+    resultDiv.innerHTML = summaryHtml + '<div class="gacha-grid-10">' + cardsHtml + '</div>';
+    document.getElementById("gacha-modal-content").innerHTML = summaryHtml + '<div class="gacha-grid-10">' + cardsHtml + '</div>';
+    document.getElementById("gacha-modal").style.display = "flex";
+  }
 }
+
+function closeGachaModal() {
+  document.getElementById("gacha-modal").style.display = "none";
+}
+
+const SHOP_EXP_CATALOG = [
+  { itemId: "exp_s", cost: 10 },
+  { itemId: "exp_m", cost: 30 },
+  { itemId: "exp_l", cost: 80 }
+];
+const SHOP_CHARA_COST = 500;
+
+function renderShopScreen() {
+  document.getElementById("shop-point-count").textContent = state.points;
+
+  const itemList = document.getElementById("shop-item-list");
+  itemList.innerHTML = SHOP_EXP_CATALOG.map(entry => {
+    const item = EXP_ITEMS.find(i => i.id === entry.itemId);
+    const owned = state.items[item.id] || 0;
+    const disabled = state.points < entry.cost ? "disabled" : "";
+    return '<div class="shop-row">' +
+      '<div><strong>' + item.emoji + ' ' + item.name + '</strong>（' + item.desc + '）<br><small>所持数: ' + owned + '個</small></div>' +
+      '<button class="btn-exchange" ' + disabled + ' onclick="buyShopItem(\'' + item.id + '\', ' + entry.cost + ')">' + entry.cost + 'P で交換</button>' +
+    '</div>';
+  }).join("");
+
+  const charaList = document.getElementById("shop-chara-list");
+  charaList.innerHTML = CHARACTERS.map(c => {
+    const isOwned = state.ownedIds.includes(c.id);
+    const p = isOwned ? ensureCharProgress(c.id) : { awaken: 0, dupes: 0 };
+    const isMaxed = isOwned && (p.awaken + p.dupes >= 5);
+    const statusText = !isOwned
+      ? "未所持（新規加入）"
+      : isMaxed
+        ? "覚醒MAX（交換すると10P返還）"
+        : "所持済（覚醒 " + p.awaken + "/5・素材 " + p.dupes + "）";
+    const disabled = state.points < SHOP_CHARA_COST || isMaxed ? "disabled" : "";
+
+    return '<div class="shop-row">' +
+      '<div style="display:flex; align-items:center; gap:8px;">' +
+        getCharaIcon(c, 38) +
+        '<div><strong>' + c.name + '</strong><br><small>' + statusText + '</small></div>' +
+      '</div>' +
+      '<button class="btn-exchange" ' + disabled + ' onclick="buyShopChara(\'' + c.id + '\')">' + SHOP_CHARA_COST + 'P で交換</button>' +
+    '</div>';
+  }).join("");
+}
+
+function buyShopItem(itemId, cost) {
+  if (state.points < cost) return;
+  state.points -= cost;
+  state.items[itemId] = (state.items[itemId] || 0) + 1;
+  saveGame();
+  renderShopScreen();
+}
+
+function buyShopChara(charId) {
+  if (state.points < SHOP_CHARA_COST) return;
+  const c = getChara(charId);
+  if (!c) return;
+
+  const isNew = !state.ownedIds.includes(charId);
+  if (!isNew) {
+    const p = ensureCharProgress(charId);
+    if (p.awaken + p.dupes >= 5) return alert("すでに覚醒MAXです！");
+    p.dupes++;
+  } else {
+    state.ownedIds.push(charId);
+    ensureCharProgress(charId);
+  }
+
+  state.points -= SHOP_CHARA_COST;
+  saveGame();
+  alert("✨ 交換所で「" + c.name + "」を獲得しました！");
+  renderShopScreen();
+}
+
+// ==========================================
+// 育成・覚醒画面の処理
+// ==========================================
+function renderTrainScreen() {
+  const itemBar = document.getElementById("train-item-bar");
+  const list = document.getElementById("train-chara-list");
+  if (!itemBar || !list) return;
+
+  itemBar.innerHTML = EXP_ITEMS.map(item => {
+    const count = (state.items && state.items[item.id]) || 0;
+    return '<div>' + item.emoji + ' ' + item.name + '<br>所持: ' + count + '個</div>';
+  }).join("");
+
+  list.innerHTML = state.ownedIds.map(id => {
+    const c = getChara(id);
+    if (!c) return "";
+    const st = getCharStats(c);
+    const isMaxLv = st.lv >= st.maxLv;
+    const canAwaken = st.awaken < 5 && st.dupes > 0;
+
+    const expBtns = EXP_ITEMS.map(item => {
+      const count = (state.items && state.items[item.id]) || 0;
+      const disabled = count <= 0 || isMaxLv ? "disabled" : "";
+      const shortName = item.name.replace("残留魔力", "");
+      return '<button class="btn-exp" ' + disabled + ' onclick="useExpItem(\'' + id + '\', \'' + item.id + '\')">' +
+        item.emoji + shortName + '(+' + item.exp + ')' +
+      '</button>';
+    }).join("");
+
+    const awakenLabel = st.awaken >= 5
+      ? "覚醒MAX（上限Lv.100）"
+      : "✨ 覚醒する（上限+10 / 同キャラ所持: " + st.dupes + "）";
+
+    return '<div class="detail-card">' +
+      '<div class="detail-header">' +
+        '<span>' + getCharaIcon(c, 36) + ' ' + c.name + '</span>' +
+        '<span style="margin-left:auto; color:#8a3ffc;">Lv.' + st.lv + ' / ' + st.maxLv + '（覚醒' + st.awaken + '段階）</span>' +
+      '</div>' +
+      '<div>HP:' + st.hp + ' / MP:' + st.mp + ' / 攻撃:' + st.atk + '</div>' +
+      '<div style="font-size:10px; color:#666;">次のレベルまで: ' + (isMaxLv ? "MAX" : (st.nextExp - st.exp) + " EXP") + '</div>' +
+      '<div class="train-actions">' + expBtns + '</div>' +
+      '<button class="btn-awaken" ' + (canAwaken ? "" : "disabled") + ' onclick="awakenChara(\'' + id + '\')">' + awakenLabel + '</button>' +
+    '</div>';
+  }).join("");
+}
+
+function useExpItem(charId, itemId) {
+  if (!state.items || (state.items[itemId] || 0) <= 0) return;
+  const c = getChara(charId);
+  const p = ensureCharProgress(charId);
+  const st = getCharStats(c);
+  if (st.lv >= st.maxLv) return;
+
+  const item = EXP_ITEMS.find(i => i.id === itemId);
+  state.items[itemId]--;
+  p.exp += item.exp;
+
+  while (p.lv < st.maxLv && p.exp >= p.lv * 100) {
+    p.exp -= p.lv * 100;
+    p.lv++;
+  }
+  if (p.lv >= st.maxLv) p.exp = 0;
+
+  saveGame();
+  renderTrainScreen();
+}
+
+function awakenChara(charId) {
+  const p = ensureCharProgress(charId);
+  if (p.awaken >= 5 || p.dupes <= 0) return;
+  p.dupes--;
+  p.awaken++;
+  saveGame();
+  alert("覚醒成功！ レベル上限が +10 解放されました！");
+  renderTrainScreen();
+}
+
 
 loadGame();
 showScreen("screen-home");

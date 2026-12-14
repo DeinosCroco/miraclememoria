@@ -5,6 +5,7 @@ const CHARACTERS = [
     rarity: "SSR",
     emoji: "💜",
     image: "images/wakana.png",
+    isGacha: true,
     hp: 120,
     mp: 60,
     atk: 26,
@@ -38,6 +39,7 @@ const CHARACTERS = [
     rarity: "SSR",
     emoji: "🩷",
     image: "images/meirin.png",
+    isGacha: true,
     hp: 145,
     mp: 50,
     atk: 32,
@@ -73,6 +75,7 @@ const CHARACTERS = [
     rarity: "SSR",
     emoji: "💙",
     image: "images/momoko.png",
+    isGacha: true,
     hp: 115,
     mp: 65,
     atk: 28,
@@ -106,6 +109,7 @@ const CHARACTERS = [
     rarity: "SSR",
     emoji: "🤍",
     image: "images/mana.png",
+    isGacha: true,
     hp: 170,
     mp: 55,
     atk: 18,
@@ -263,6 +267,72 @@ const STAGES = [
         actions: [
           { name: "ファングラッシュ", type: "single", mult: 1.1 },
           { name: "遠吠え衝撃波", type: "all", mult: 0.65 }
+        ]
+      }
+    ]
+  }
+];
+
+// ==========================================
+// 育成アイテム定義（残留魔力）
+// ==========================================
+const EXP_ITEMS = [
+  { id: "exp_s", name: "残留魔力(小)", emoji: "🔹", exp: 50, desc: "経験値 +50" },
+  { id: "exp_m", name: "残留魔力(中)", emoji: "🔷", exp: 180, desc: "経験値 +180" },
+  { id: "exp_l", name: "残留魔力(大)", emoji: "💎", exp: 500, desc: "経験値 +500" }
+];
+
+// ==========================================
+// 育成ダンジョン定義（報酬は育成アイテムのみ）
+// ==========================================
+const TRAIN_DUNGEONS = [
+  {
+    id: "train_easy",
+    name: "育成ダンジョン【かんたん】",
+    dropItemId: "exp_s",
+    dropCount: 2,
+    enemies: [
+      {
+        name: "マナスライム",
+        emoji: "💧",
+        hp: 150,
+        atk: 15,
+        actions: [{ name: "たいあたり", type: "single", mult: 1.0 }]
+      }
+    ]
+  },
+  {
+    id: "train_normal",
+    name: "育成ダンジョン【ふつう】",
+    dropItemId: "exp_m",
+    dropCount: 2,
+    enemies: [
+      {
+        name: "クリスタルゴーレム",
+        emoji: "🗿",
+        hp: 380,
+        atk: 32,
+        actions: [
+          { name: "ロックパンチ", type: "single", mult: 1.1 },
+          { name: "魔力震動", type: "all", mult: 0.7 }
+        ]
+      }
+    ]
+  },
+  {
+    id: "train_hard",
+    name: "育成ダンジョン【むずかしい】",
+    dropItemId: "exp_l",
+    dropCount: 2,
+    enemies: [
+      {
+        name: "魔力の化身・アルカナ",
+        emoji: "🔮",
+        hp: 750,
+        atk: 52,
+        actions: [
+          { name: "アルカナレイ", type: "single", mult: 1.3 },
+          { name: "魔力暴走", type: "all", mult: 0.9 }
         ]
       }
     ]

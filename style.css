@@ -358,3 +358,133 @@ button:disabled {
   display: block;
 }
 
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(26, 17, 36, 0.65);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 100;
+  padding: 16px;
+}
+
+.modal-card {
+  background: white;
+  border: 3px solid #ff7eb3;
+  border-radius: 16px;
+  padding: 16px;
+  width: 100%;
+  max-width: 360px;
+  font-size: 12px;
+  line-height: 1.5;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+}
+
+.item-bar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  background: white;
+  padding: 8px;
+  border-radius: 12px;
+  border: 2px solid #d8b4fe;
+  text-align: center;
+  font-size: 11px;
+  font-weight: bold;
+}
+
+.train-actions {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.btn-exp {
+  background: #8b5cf6;
+  color: white;
+  padding: 6px 4px;
+  font-size: 10px;
+  border-radius: 8px;
+}
+
+.btn-awaken {
+  width: 100%;
+  margin-top: 6px;
+  background: linear-gradient(90deg, #f59e0b, #ec4899);
+  color: white;
+  padding: 7px;
+  font-size: 11px;
+  border-radius: 8px;
+}
+
+.gacha-btn-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.btn-gacha.ten {
+  background: linear-gradient(90deg, #f59e0b, #ec4899);
+  box-shadow: 0 3px 10px rgba(236, 72, 153, 0.4);
+}
+
+.gacha-grid-10 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+
+.gacha-mini-card {
+  background: white;
+  border: 2px solid #ff5ca8;
+  border-radius: 10px;
+  padding: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+  font-size: 11px;
+}
+
+.shop-point-bar {
+  background: white;
+  border: 2px solid #ffd166;
+  border-radius: 12px;
+  padding: 10px;
+  text-align: center;
+  font-weight: bold;
+  font-size: 14px;
+  color: #b45309;
+}
+
+.shop-point-bar small {
+  font-size: 10px;
+  color: #6e5a80;
+  font-weight: normal;
+}
+
+.shop-row {
+  background: white;
+  border: 2px solid #e0c3fc;
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.btn-exchange {
+  background: linear-gradient(90deg, #ff6cab, #7366ff);
+  color: white;
+  padding: 8px 12px;
+  font-size: 12px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
