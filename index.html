@@ -28,8 +28,6 @@
         <h3>出撃パーティ（最大4人）</h3>
         <div id="home-party-list" class="card-grid"></div>
       </div>
-       </section>
-
       <div class="menu-buttons">
         <button class="btn-main" onclick="showScreen('screen-stage')">⚔️ クエスト出撃</button>
         <button class="btn-sub" onclick="showScreen('screen-train')">✨ 育成・覚醒</button>
@@ -37,7 +35,7 @@
         <button class="btn-gacha" onclick="showScreen('screen-gacha')">🌟 魔法少女ガチャ</button>
         <button class="btn-sub" onclick="showScreen('screen-shop')">🏪 交換所</button>
       </div>
-       </section>
+    </section>
 
     <!-- ステージ選択画面 -->
     <section id="screen-stage" class="screen">
@@ -54,12 +52,11 @@
 
       <div id="battle-log" class="battle-log">バトル開始！</div>
 
-
       <div id="battle-party" class="battle-party"></div>
 
       <!-- 味方ターゲット選択用パネル -->
       <div id="target-selector" class="target-selector" style="display:none;">
-        <div id="target-prompt" class="turn-label">対象の味方をタップしてください</div>
+        <div id="target-prompt" class="turn-label">対象を選択してください</div>
         <div id="target-buttons" class="target-buttons"></div>
         <button class="btn-cancel" onclick="cancelTarget()">キャンセル</button>
       </div>
@@ -76,7 +73,7 @@
       <div id="command-panel" class="command-panel">
         <div id="active-turn-label" class="turn-label">行動キャラ</div>
         <div id="active-ability-label" class="ability-label">アビリティ</div>
-                <div class="command-buttons-3">
+        <div class="command-buttons-3">
           <button id="btn-normal" class="cmd-btn atk" onclick="handleSkillClick('normal')">✨ 通常</button>
           <button id="btn-skill1" class="cmd-btn skl1" onclick="handleSkillClick('skill1')">💖 スキル1</button>
           <button id="btn-skill2" class="cmd-btn skl2" onclick="handleSkillClick('skill2')">🌟 スキル2</button>
@@ -104,13 +101,13 @@
     <section id="screen-gacha" class="screen">
       <h2>魔法少女召喚ガチャ</h2>
       <div class="gacha-banner">
-      <div class="gacha-banner">
         <div class="gacha-icon">🪄✨</div>
         <p>魔法少女を召喚！</p>
         <div class="gacha-btn-row">
           <button class="btn-gacha" onclick="pullGacha(1)">💎100<br><small>1回引く</small></button>
           <button class="btn-gacha ten" onclick="pullGacha(10)">💎1000<br><small>10連召喚</small></button>
         </div>
+      </div>
       <div id="gacha-result" class="gacha-result"></div>
       <button class="btn-back" onclick="showScreen('screen-home')">もどる</button>
 
@@ -123,7 +120,6 @@
         </div>
       </div>
     </section>
-      </section>
 
     <!-- 交換所画面 -->
     <section id="screen-shop" class="screen">
@@ -138,6 +134,7 @@
       <div id="shop-chara-list" class="list-container"></div>
       <button class="btn-back" onclick="showScreen('screen-home')">もどる</button>
     </section>
+  </div>
 
   <script src="data.js"></script>
   <script src="game.js"></script>

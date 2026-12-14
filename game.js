@@ -987,6 +987,53 @@ function awakenChara(charId) {
   renderTrainScreen();
 }
 
+function openUnitDetail(index) {
+  if (!battle || !battle.units[index]) return;
+  const u = battle.units[index];
+
+  let currentAtk = u.battleAtk;
+  if (u.buffs.doping > 0) currentAtk = Math.floor(currentAtk * 1.7);
+
+  let activeEffects = [];
+  if (u.sleepTurns > 0) activeEffects.push("睡眠(残" + u.sleepTurns + "T)");
+  if (u.buffs.absEvade > 0) activeEffects.push("絶対回避(残" + u.buffs.absEvade + "T)");
+  if (u.buffs.absHit > 0) activeEffects.push("絶対命中(残" + u.buffs.absHit + "T)");
+  if (u.buffs.doping > 0) activeEffects.push("攻撃大幅UP＆不眠(残" + u.buffs.doping + "T)");
+  if (u.buffs.invisible > 0) activeEffects.push("不可視(残" + u.buffs.invisible + "T)");
+  if (u.buffs.taunt > 0) activeEffects.push("注目(残" + u.buffs.taunt + "T)");
+  if (u.buffs.shieldOnce) activeEffects.push("盾構え(次ダメージ軽減)");
+  if (u.buffs.dmgCutSelf > 0) activeEffects.push("ダメージカット(残" + u.buffs.dmgCutSelf + "T)");
+  if (u.buffs.dmgCutAll > 0) activeEffects.push("全体ダメージカット(残" + u.buffs.dmgCutAll + "T)");
+
+  const effectText = activeEffects.length > 0 ? activeEffects.join(" / ") : "なし";
+  const duetHtml = u.duetSkill
+    ? "<div><strong>魔法重奏:</strong> " + u.duetSkill.name + " [MP" + u.duetSkill.mpCost + "] - " + u.duetSkill.desc + "</div>"
+    : "";
+
+  document.getElementById("unit-detail-content").innerHTML =
+    '<div style="display:flex; align-items:center; gap:10px; border-bottom:2px solid #f3e8ff; padding-bottom:8px; margin-bottom:8px;">' +
+      getCharaIcon(u, 48) +
+      '<div>' +
+        '<div style="font-size:16px; font-weight:bold; color:#8a3ffc;">' + u.name + '（Lv.' + (u.lv || 1) + '）</div>' +
+        '<div>HP: ' + Math.max(0, u.currentHp) + ' / ' + u.maxHp + '　MP: ' + u.currentMp + ' / ' + u.maxMp + '</div>' +
+        '<div>現在攻撃力: ' + currentAtk + '（会心率: ' + u.battleCrit + '%）</div>' +
+      '</div>' +
+    '</div>' +
+    '<div style="background:#fff0f7; padding:6px 8px; border-radius:8px; margin-bottom:8px; color:#b91c1c; font-weight:bold;">' +
+      '【発動中の効果】<br><span style="color:#4a355c; font-weight:normal;">' + effectText + '</span>' +
+    '</div>' +
+    '<div><strong>通常:</strong> ' + u.normal.name + '（' + u.normal.desc + '）</div>' +
+    '<div><strong>スキル1:</strong> ' + u.skill1.name + ' [MP' + u.skill1.mpCost + '] - ' + u.skill1.desc + '</div>' +
+    '<div><strong>スキル2:</strong> ' + u.skill2.name + ' [MP' + u.skill2.mpCost + '] - ' + u.skill2.desc + '</div>' +
+    duetHtml +
+    '<div><strong>アビリティ:</strong> ' + u.ability.name + '（' + u.ability.desc + '）</div>';
+
+  document.getElementById("unit-detail-modal").style.display = "flex";
+}
+
+function closeUnitDetail() {
+  document.getElementById("unit-detail-modal").style.display = "none";
+}
 
 loadGame();
 showScreen("screen-home");
