@@ -132,6 +132,49 @@ const CHARACTERS = [
       type: "cover",
       desc: "味方が単体攻撃を受けた時、代わりに庇う"
     }
+  },
+  {
+    id: "c005",
+    name: "イナバ",
+    rarity: "SSR",
+    emoji: "❤️",
+    image: "images/inaba.png",
+    isGacha: true,
+    hp: 115,
+    mp: 65,
+    atk: 24,
+    crit: 15,
+    normal: { name: "幻影のうさぎ", type: "damage", power: 0.8, desc: "小倍率の幻影攻撃" },
+    skill1: {
+      name: "教祖のささやき",
+      mpCost: 20,
+      target: "enemy",
+      effect: "confuse_single",
+      turns: 3,
+      desc: "敵に混乱(3T)を付与（確率で自身を攻撃）"
+    },
+    skill2: {
+      name: "甘い誘惑",
+      mpCost: 30,
+      target: "all_enemies",
+      effect: "confuse_all",
+      turns: 3,
+      desc: "敵全体に混乱(3T)を付与"
+    },
+    duetSkill: {
+      name: "幻惑のうさぎ",
+      partnerId: "c003",
+      mpCost: 35,
+      cooldown: 10,
+      effect: "duet_rabbit",
+      turns: 3,
+      desc: "【魔法重奏《マギアハルモニア》：ももこ / CT10】敵1体に幻惑と混乱(3T)を付与"
+    },
+    ability: {
+      name: "甘美なる幻惑",
+      type: "charm_killer",
+      desc: "幻惑状態の敵に攻撃が必ず当たり、ダメージ+50%"
+    }
   }
 ];
 
@@ -139,40 +182,89 @@ const STAGES = [
   {
     id: 1,
     name: "第1話：放課後のシャドウ",
-    enemyName: "カゲボウズ",
-    emoji: "👻",
-    enemyHp: 260,
-    enemyAtk: 28,
     reward: 60,
-    actions: [
-      { name: "シャドウクロー", type: "single", mult: 1.0 },
-      { name: "ダークミスト", type: "all", mult: 0.7 }
+    enemies: [
+      {
+        name: "カゲボウズ",
+        emoji: "👻",
+        hp: 260,
+        atk: 28,
+        actions: [
+          { name: "シャドウクロー", type: "single", mult: 1.0 },
+          { name: "ダークミスト", type: "all", mult: 0.7 }
+        ]
+      }
     ]
   },
   {
     id: 2,
     name: "第2話：遊園地のナイトメア",
-    enemyName: "ダークピエロ",
-    emoji: "🤡",
-    enemyHp: 420,
-    enemyAtk: 38,
     reward: 100,
-    actions: [
-      { name: "びっくりハンマー", type: "single", mult: 1.2 },
-      { name: "狂気のジャグリング", type: "all", mult: 0.85 }
+    enemies: [
+      {
+        name: "ダークピエロ",
+        emoji: "🤡",
+        hp: 420,
+        atk: 38,
+        actions: [
+          { name: "びっくりハンマー", type: "single", mult: 1.2 },
+          { name: "狂気のジャグリング", type: "all", mult: 0.85 }
+        ]
+      }
     ]
   },
   {
     id: 3,
     name: "第3話：月夜の魔女決戦",
-    enemyName: "絶望の魔女",
-    emoji: "🧙‍♀️",
-    enemyHp: 650,
-    enemyAtk: 48,
     reward: 200,
-    actions: [
-      { name: "絶望の黒槍", type: "single", mult: 1.3 },
-      { name: "ナイトメア・ノヴァ", type: "all", mult: 0.9 }
+    enemies: [
+      {
+        name: "絶望の魔女",
+        emoji: "🧙‍♀️",
+        hp: 650,
+        atk: 48,
+        actions: [
+          { name: "絶望の黒槍", type: "single", mult: 1.3 },
+          { name: "ナイトメア・ノヴァ", type: "all", mult: 0.9 }
+        ]
+      }
+    ]
+  },
+  {
+    id: 4,
+    name: "第4話：迷いの森の幻影トリオ",
+    reward: 300,
+    enemies: [
+      {
+        name: "森の使い魔A",
+        emoji: "🦇",
+        hp: 240,
+        atk: 26,
+        actions: [
+          { name: "ソニックバイト", type: "single", mult: 1.0 },
+          { name: "超音波", type: "all", mult: 0.6 }
+        ]
+      },
+      {
+        name: "幻惑の妖精",
+        emoji: "🧚‍♀️",
+        hp: 340,
+        atk: 34,
+        actions: [
+          { name: "フェアリーダスト", type: "single", mult: 1.2 },
+          { name: "ミスティックソング", type: "all", mult: 0.75 }
+        ]
+      },
+      {
+        name: "森の使い魔B",
+        emoji: "🐺",
+        hp: 270,
+        atk: 30,
+        actions: [
+          { name: "ファングラッシュ", type: "single", mult: 1.1 },
+          { name: "遠吠え衝撃波", type: "all", mult: 0.65 }
+        ]
+      }
     ]
   }
 ];

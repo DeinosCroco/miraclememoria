@@ -44,16 +44,10 @@
 
     <!-- バトル画面 -->
     <section id="screen-battle" class="screen">
-      <div class="enemy-area">
-        <div id="enemy-intent" class="enemy-intent" style="display:none;"></div>
-        <div id="enemy-name" class="enemy-name">敵の名前</div>
-        <div id="enemy-status-tags" class="status-tags"></div>
-        <div id="enemy-emoji" class="enemy-emoji">👾</div>
-        <div class="bar-bg"><div id="enemy-hp-bar" class="bar-fill enemy-fill"></div></div>
-        <div id="enemy-hp-text" class="bar-text">100 / 100</div>
-      </div>
+      <div id="enemy-list" class="enemy-list"></div>
 
       <div id="battle-log" class="battle-log">バトル開始！</div>
+
 
       <div id="battle-party" class="battle-party"></div>
 
@@ -68,11 +62,12 @@
       <div id="command-panel" class="command-panel">
         <div id="active-turn-label" class="turn-label">行動キャラ</div>
         <div id="active-ability-label" class="ability-label">アビリティ</div>
-        <div class="command-buttons-3">
+                <div class="command-buttons-3">
           <button id="btn-normal" class="cmd-btn atk" onclick="handleSkillClick('normal')">✨ 通常</button>
           <button id="btn-skill1" class="cmd-btn skl1" onclick="handleSkillClick('skill1')">💖 スキル1</button>
           <button id="btn-skill2" class="cmd-btn skl2" onclick="handleSkillClick('skill2')">🌟 スキル2</button>
         </div>
+        <button id="btn-duet" class="cmd-btn duet" style="display:none; width:100%; margin-top:6px;" onclick="handleSkillClick('duetSkill')">💞 魔法重奏</button>
       </div>
     </section>
 

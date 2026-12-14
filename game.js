@@ -77,6 +77,7 @@ function renderPartyEdit() {
       <div><strong>通常:</strong> ${c.normal.name}（${c.normal.desc}）</div>
       <div><strong>スキル1:</strong> ${c.skill1.name} [MP${c.skill1.mpCost}] - ${c.skill1.desc}</div>
       <div><strong>スキル2:</strong> ${c.skill2.name} [MP${c.skill2.mpCost}] - ${c.skill2.desc}</div>
+      ${c.duetSkill ? `<div><strong>魔法重奏:</strong> ${c.duetSkill.name} [MP${c.duetSkill.mpCost}] - ${c.duetSkill.desc}</div>` : ""}
       <div><strong>アビリティ:</strong> ${c.ability.name}（${c.ability.desc}）</div>
     </div>`;
   }).join("");
@@ -102,7 +103,7 @@ function renderStages() {
     return `<div class="stage-item">
       <div>
         <strong>${st.name}</strong><br>
-        <small>敵: ${st.enemyName} / 報酬: 💎${st.reward}</small>
+        <small>敵: ${st.enemies.map(e => e.name).join("・")} / 報酬: 💎${st.reward}</small>
       </div>
       <button class="btn-main" style="padding:8px 14px; font-size:13px;" 
         ${unlocked ? `onclick="startBattle(${st.id})"` : "disabled"}>
@@ -120,10 +121,16 @@ function startBattle(stageId) {
   const st = STAGES.find(s => s.id === stageId);
   battle = {
     stage: st,
-    enemyHp: st.enemyHp,
-    enemyMaxHp: st.enemyHp,
-    enemyBlindTurns: 0,
-    nextEnemyAction: pickNextEnemyAction(st),
+    enemies: st.enemies.map((e, idx) => ({
+      ...e,
+      uid: idx,
+      maxHp: e.hp,
+      currentHp: e.hp,
+      blindTurns: 0,
+      confuseTurns: 0,
+      charmTurns: 0,
+      nextAction: pickNextEnemyAction(e)
+    })),
     units: state.partyIds.map(id => {
       const c = getChara(id);
       let atk = c.atk;
@@ -144,6 +151,7 @@ function startBattle(stageId) {
           skill1: c.skill1.maxUses || 999,
           skill2: c.skill2.maxUses || 999
         },
+        duetCd: 0,
         buffs: {
           absEvade: 0,
           absHit: 0,
@@ -161,7 +169,7 @@ function startBattle(stageId) {
     busy: false
   };
   showScreen("screen-battle");
-  setLog(`${st.enemyName} があらわれた！`);
+  setLog(`${st.name} バトル開始！`);
   nextTurn();
 }
 
@@ -170,28 +178,36 @@ function setLog(text) {
 }
 
 function updateBattleUI() {
-  document.getElementById("enemy-name").textContent = battle.stage.enemyName;
-  document.getElementById("enemy-emoji").textContent = battle.stage.emoji;
-
   const hasForesight = battle.units.some(u => u.currentHp > 0 && u.ability.type === "foresight");
-  const intentEl = document.getElementById("enemy-intent");
-  if (hasForesight && battle.nextEnemyAction) {
-    intentEl.style.display = "inline-block";
-    const typeText = battle.nextEnemyAction.type === "all" ? "全体攻撃" : "単体攻撃";
-    intentEl.textContent = `🔮 巻き戻した時計：次の行動「${battle.nextEnemyAction.name}」（${typeText}）`;
-  } else {
-    intentEl.style.display = "none";
-  }
 
-  const enemyTags = document.getElementById("enemy-status-tags");
-  enemyTags.innerHTML = battle.enemyBlindTurns > 0
-    ? `<span class="tag debuff">認識不可(${battle.enemyBlindTurns}T)</span>`
-    : "";
+  // 敵リスト描画（1〜3体対応）
+  const enemyListEl = document.getElementById("enemy-list");
+  enemyListEl.innerHTML = battle.enemies.map(e => {
+    const dead = e.currentHp <= 0 ? "dead" : "";
+    const pct = Math.max(0, (e.currentHp / e.maxHp) * 100);
 
-  const enemyPct = Math.max(0, (battle.enemyHp / battle.enemyMaxHp) * 100);
-  document.getElementById("enemy-hp-bar").style.width = enemyPct + "%";
-  document.getElementById("enemy-hp-text").textContent = `${Math.max(0, battle.enemyHp)} / ${battle.enemyMaxHp}`;
+    let intentHtml = "";
+    if (hasForesight && e.currentHp > 0 && e.nextAction) {
+      const typeText = e.nextAction.type === "all" ? "全体" : "単体";
+      intentHtml = `<div class="enemy-intent">🕰️ ${e.nextAction.name}(${typeText})</div>`;
+    }
 
+    let eTags = [];
+    if (e.blindTurns > 0) eTags.push(`<span class="tag debuff">認識不可(${e.blindTurns})</span>`);
+    if (e.confuseTurns > 0) eTags.push(`<span class="tag debuff">混乱(${e.confuseTurns})</span>`);
+    if (e.charmTurns > 0) eTags.push(`<span class="tag debuff">幻惑(${e.charmTurns})</span>`);
+
+    return `<div class="enemy-card ${dead}">
+      ${intentHtml}
+      <div class="enemy-name">${e.name}</div>
+      <div class="status-tags">${eTags.join("")}</div>
+      <div class="enemy-emoji">${e.emoji}</div>
+      <div class="bar-bg"><div class="bar-fill enemy-fill" style="width:${pct}%"></div></div>
+      <div class="bar-text">${Math.max(0, e.currentHp)}/${e.maxHp}</div>
+    </div>`;
+  }).join("");
+
+  // 味方描画
   const partyDiv = document.getElementById("battle-party");
   partyDiv.innerHTML = battle.units.map((u, i) => {
     const hpPct = Math.max(0, (u.currentHp / u.maxHp) * 100);
@@ -204,8 +220,8 @@ function updateBattleUI() {
     if (u.buffs.absEvade > 0) tags.push(`<span class="tag buff">絶対回避</span>`);
     if (u.buffs.absHit > 0) tags.push(`<span class="tag buff">絶対命中</span>`);
     if (u.buffs.doping > 0) {
-      tags.push('<span class="tag buff">攻撃UP</span>');
-      tags.push('<span class="tag buff">不眠</span>');
+      tags.push(`<span class="tag buff">攻撃UP</span>`);
+      tags.push(`<span class="tag buff">不眠</span>`);
     }
     if (u.buffs.invisible > 0) tags.push(`<span class="tag buff">不可視</span>`);
     if (u.buffs.taunt > 0) tags.push(`<span class="tag buff">注目</span>`);
@@ -228,7 +244,6 @@ function updateBattleUI() {
   if (u && u.currentHp > 0) {
     document.getElementById("active-turn-label").textContent = `${u.emoji} ${u.name} のターン`;
     document.getElementById("active-ability-label").textContent = `【特性】${u.ability.name}：${u.ability.desc}`;
-
     document.getElementById("btn-normal").innerHTML = `✨ 通常<br><small>${u.normal.name} (+MP5)</small>`;
 
     const s1 = u.skill1;
@@ -242,6 +257,21 @@ function updateBattleUI() {
     const limit2 = s2.maxUses ? ` 残${u.usesLeft.skill2}` : "";
     btn2.innerHTML = `🌟 ${s2.name}<br><small>MP${s2.mpCost}${limit2}</small>`;
     btn2.disabled = u.currentMp < s2.mpCost || u.usesLeft.skill2 <= 0;
+
+    const duetBtn = document.getElementById("btn-duet");
+    if (u.duetSkill) {
+      const hasPartner = battle.units.some(ally => ally.id === u.duetSkill.partnerId && ally.currentHp > 0);
+      if (hasPartner) {
+        duetBtn.style.display = "block";
+        const cdText = u.duetCd > 0 ? ` [CT残${u.duetCd}T]` : ` (MP${u.duetSkill.mpCost})`;
+        duetBtn.innerHTML = `💞 魔法重奏《マギアハルモニア》：${u.duetSkill.name}<small>${cdText}</small>`;
+        duetBtn.disabled = u.currentMp < u.duetSkill.mpCost || u.duetCd > 0;
+      } else {
+        duetBtn.style.display = "none";
+      }
+    } else {
+      duetBtn.style.display = "none";
+    }
   }
 }
 
@@ -250,33 +280,52 @@ function handleSkillClick(key) {
   const u = battle.units[battle.turnIndex];
   if (!u || u.currentHp <= 0) return;
 
+  const aliveEnemies = battle.enemies.filter(e => e.currentHp > 0);
+
   if (key === "normal") {
-    executeAction(u, "normal", null);
+    if (u.normal.type === "shield_guard" || aliveEnemies.length === 1) {
+      executeAction(u, "normal", aliveEnemies[0] || null);
+    } else {
+      pendingAction = { unit: u, key: "normal", targetType: "enemy" };
+      showTargetSelector(u.normal.name, "enemy");
+    }
     return;
   }
 
   const skill = u[key];
-  if (u.currentMp < skill.mpCost || u.usesLeft[key] <= 0) return;
+  const usesLeft = u.usesLeft[key] !== undefined ? u.usesLeft[key] : 999;
+  const cdLeft = key === "duetSkill" ? u.duetCd : 0;
+  if (u.currentMp < skill.mpCost || usesLeft <= 0 || cdLeft > 0) return;
 
   if (skill.target === "ally") {
-    pendingAction = { unit: u, key };
-    showTargetSelector(skill.name);
+    pendingAction = { unit: u, key: key, targetType: "ally" };
+    showTargetSelector(skill.name, "ally");
+  } else if ((skill.target === "enemy" || key === "duetSkill") && aliveEnemies.length > 1) {
+    pendingAction = { unit: u, key: key, targetType: "enemy" };
+    showTargetSelector(skill.name, "enemy");
   } else {
-    executeAction(u, key, null);
+    executeAction(u, key, aliveEnemies[0] || null);
   }
 }
 
-function showTargetSelector(skillName) {
+function showTargetSelector(skillName, type) {
   document.getElementById("command-panel").style.display = "none";
   const selector = document.getElementById("target-selector");
   selector.style.display = "block";
-  document.getElementById("target-prompt").textContent = "「" + skillName + "」の対象を選択";
+  document.getElementById("target-prompt").textContent = `「${skillName}」の対象を選択`;
 
   const btns = document.getElementById("target-buttons");
-  btns.innerHTML = battle.units.map((ally, idx) => {
-    if (ally.currentHp <= 0) return "";
-    return '<button class="target-btn" onclick="selectAllyTarget(' + idx + ')">' + ally.emoji + ' ' + ally.name + '</button>';
-  }).join("");
+  if (type === "ally") {
+    btns.innerHTML = battle.units.map((ally, idx) => {
+      if (ally.currentHp <= 0) return "";
+      return `<button class="target-btn" onclick="selectTarget(${idx})">${ally.emoji} ${ally.name}</button>`;
+    }).join("");
+  } else {
+    btns.innerHTML = battle.enemies.map((enemy, idx) => {
+      if (enemy.currentHp <= 0) return "";
+      return `<button class="target-btn" onclick="selectTarget(${idx})">${enemy.emoji} ${enemy.name}</button>`;
+    }).join("");
+  }
 }
 
 function cancelTarget() {
@@ -285,19 +334,22 @@ function cancelTarget() {
   document.getElementById("command-panel").style.display = "block";
 }
 
-function selectAllyTarget(targetIdx) {
+function selectTarget(idx) {
   if (!pendingAction) return;
-  const unit = pendingAction.unit;
-  const key = pendingAction.key;
+  const { unit, key, targetType } = pendingAction;
   cancelTarget();
-  executeAction(unit, key, battle.units[targetIdx]);
+  const targetObj = targetType === "ally" ? battle.units[idx] : battle.enemies[idx];
+  executeAction(unit, key, targetObj);
 }
 
-function calcDamage(attacker, power) {
+function calcDamage(attacker, power, targetEnemy) {
   let atk = attacker.battleAtk;
   if (attacker.buffs.doping > 0) atk = Math.floor(atk * 1.7);
 
-  if (attacker.ability.type === "blind_killer" && battle.enemyBlindTurns > 0) {
+  if (attacker.ability.type === "blind_killer" && targetEnemy && targetEnemy.blindTurns > 0) {
+    atk = Math.floor(atk * 1.5);
+  }
+  if (attacker.ability.type === "charm_killer" && targetEnemy && targetEnemy.charmTurns > 0) {
     atk = Math.floor(atk * 1.5);
   }
 
@@ -305,57 +357,56 @@ function calcDamage(attacker, power) {
   const isCrit = Math.random() * 100 < attacker.battleCrit;
   if (isCrit) dmg = Math.floor(dmg * 1.5);
 
-  return { dmg: dmg, isCrit: isCrit };
+  return { dmg, isCrit };
 }
 
-function executeAction(u, key, targetAlly) {
+function executeAction(u, key, target) {
   battle.busy = true;
 
   if (key === "normal") {
     u.currentMp = Math.min(u.maxMp, u.currentMp + 5);
-
     if (u.normal.type === "shield_guard") {
       u.buffs.shieldOnce = true;
-      setLog(u.name + "は「" + u.normal.name + "」を構えた！ 次の被ダメージを軽減する！（MP+5）");
+      setLog(`${u.name}は「${u.normal.name}」を構えた！ 次の被ダメージを軽減する！（MP+5）`);
     } else {
-      const res = calcDamage(u, u.normal.power);
-      battle.enemyHp -= res.dmg;
+      const res = calcDamage(u, u.normal.power, target);
+      target.currentHp -= res.dmg;
       const critText = res.isCrit ? "（会心！）" : "";
-      setLog(u.name + "の「" + u.normal.name + "」！ " + res.dmg + "ダメージ" + critText + "！（MP+5）");
+      setLog(`${u.name}の「${u.normal.name}」！ ${target.name}に ${res.dmg}ダメージ${critText}！（MP+5）`);
     }
   } else {
     const skill = u[key];
     u.currentMp -= skill.mpCost;
-    u.usesLeft[key]--;
+    if (u.usesLeft[key] !== undefined) u.usesLeft[key]--;
 
     switch (skill.effect) {
       case "abs_evade":
-        targetAlly.buffs.absEvade = skill.turns;
-        setLog(u.name + "の「" + skill.name + "」！ " + targetAlly.name + "に絶対回避を付与！");
+        target.buffs.absEvade = skill.turns;
+        setLog(`${u.name}の「${skill.name}」！ ${target.name}に絶対回避を付与！`);
         break;
       case "abs_hit":
-        targetAlly.buffs.absHit = skill.turns;
-        setLog(u.name + "の「" + skill.name + "」！ " + targetAlly.name + "に絶対命中を付与！");
+        target.buffs.absHit = skill.turns;
+        setLog(`${u.name}の「${skill.name}」！ ${target.name}に絶対命中を付与！`);
         break;
-            case "doping":
+      case "doping":
         u.buffs.doping = skill.turns;
-        setLog(u.name + "はドーピング剤を使った！ 10ターン攻撃力大幅UP＆不眠状態になった！");
+        setLog(`${u.name}はドーピング剤を使った！ 10ターン攻撃力大幅UP＆不眠状態になった！`);
         battle.busy = false;
         updateBattleUI();
         return;
-      case "nikuman":
+       case "nikuman":
         u.currentHp = Math.min(u.maxHp, u.currentHp + skill.heal);
         setLog(u.name + "は肉まんを食べた！ HPが " + skill.heal + " 回復！");
         break;
       case "stealth_blind":
-        targetAlly.buffs.invisible = skill.turns;
-        battle.enemyBlindTurns = skill.turns;
-        setLog(u.name + "の「" + skill.name + "」！ " + targetAlly.name + "が不可視になり、敵が認識不可に！");
+        target.buffs.invisible = skill.turns;
+        battle.enemies.forEach(e => { if (e.currentHp > 0) e.blindTurns = skill.turns; });
+        setLog(u.name + "の「" + skill.name + "」！ " + target.name + "が不可視になり、敵全体が認識不可に！");
         break;
       case "taunt_blind":
-        targetAlly.buffs.taunt = skill.turns;
-        battle.enemyBlindTurns = skill.turns;
-        setLog(u.name + "の「" + skill.name + "」！ " + targetAlly.name + "に注目が集まり、敵が認識不可に！");
+        target.buffs.taunt = skill.turns;
+        battle.enemies.forEach(e => { if (e.currentHp > 0) e.blindTurns = skill.turns; });
+        setLog(u.name + "の「" + skill.name + "」！ " + target.name + "に注目が集まり、敵全体が認識不可に！");
         break;
       case "dmg_cut_self":
         u.buffs.dmgCutSelf = skill.turns;
@@ -365,27 +416,57 @@ function executeAction(u, key, targetAlly) {
         battle.units.forEach(a => { if (a.currentHp > 0) a.buffs.dmgCutAll = skill.turns; });
         setLog(u.name + "の「" + skill.name + "」！ 味方全体にダメージカットを付与！");
         break;
+      case "confuse_single":
+        target.confuseTurns = skill.turns;
+        setLog(u.name + "の「" + skill.name + "」！ " + target.name + "は混乱状態になった！");
+        break;
+      case "confuse_all":
+        battle.enemies.forEach(e => { if (e.currentHp > 0) e.confuseTurns = skill.turns; });
+        setLog(u.name + "の「" + skill.name + "」！ 敵全体が混乱状態になった！");
+        break;
+      case "duet_rabbit":
+        target.charmTurns = skill.turns;
+        target.confuseTurns = skill.turns;
+        if (skill.cooldown) u.duetCd = skill.cooldown;
+        setLog("💞魔法重奏《マギアハルモニア》「" + skill.name + "」！ " + target.name + "に幻惑と混乱(3T)を付与！");
+        break;
     }
   }
 
   updateBattleUI();
 
-  if (battle.enemyHp <= 0) {
+  if (checkStageClear()) return;
+  setTimeout(nextTurn, 850);
+}
+
+function checkStageClear() {
+  if (battle.enemies.every(e => e.currentHp <= 0)) {
     setTimeout(() => {
       alert("ステージクリア！ 魔導石 💎" + battle.stage.reward + " を獲得！");
       state.gems += battle.stage.reward;
       if (battle.stage.id > state.clearedStage) state.clearedStage = battle.stage.id;
+
+      if (battle.stage.id === 3 && !state.ownedIds.includes("c005")) {
+        state.ownedIds.push("c005");
+        saveGame();
+        alert("✨ 新しい魔法少女「イナバ（❤️）」が仲間になった！");
+        alert("おや？イナバは魔法重奏《マギアハルモニア》が使えるようです");
+        alert("わかなと入れ替えて使用してみましょう");
+        showScreen("screen-party");
+        return;
+      }
+
       saveGame();
       showScreen("screen-stage");
     }, 650);
-    return;
+    return true;
   }
-
-  setTimeout(nextTurn, 850);
+  return false;
 }
 
 function nextTurn() {
   battle.turnIndex++;
+
 
   if (battle.turnIndex >= battle.units.length) {
     enemyTurn();
@@ -426,12 +507,12 @@ function nextTurn() {
   updateBattleUI();
 }
 
-function applyDamageToUnit(unit, rawDmg, logPrefix) {
+function applyDamageToUnit(unit, rawDmg, logPrefix, attackerEnemy) {
   if (unit.buffs.absEvade > 0) {
     return logPrefix + unit.name + "は絶対回避で攻撃をかわした！";
   }
 
-  if (battle.enemyBlindTurns > 0 && Math.random() < 0.45) {
+  if (attackerEnemy && attackerEnemy.blindTurns > 0 && Math.random() < 0.45) {
     return logPrefix + "敵は認識不可で攻撃を外した！";
   }
 
@@ -448,64 +529,115 @@ function applyDamageToUnit(unit, rawDmg, logPrefix) {
 }
 
 function enemyTurn() {
-  const alive = battle.units.filter(u => u.currentHp > 0);
-  if (alive.length === 0) return;
+  const aliveEnemies = battle.enemies.filter(e => e.currentHp > 0);
+  const aliveAllies = battle.units.filter(u => u.currentHp > 0);
+  if (aliveEnemies.length === 0 || aliveAllies.length === 0) return;
 
-  const action = battle.nextEnemyAction;
-  const rawDmg = Math.floor(battle.stage.enemyAtk * action.mult);
+  let enemyIdx = 0;
 
-  if (action.type === "all") {
-    let msgs = [battle.stage.enemyName + "の「" + action.name + "」！"];
-    alive.forEach(u => {
-      msgs.push(applyDamageToUnit(u, rawDmg, ""));
-    });
-    setLog(msgs.join(" "));
-  } else {
-    let candidates = alive.filter(u => u.buffs.taunt > 0);
-    if (candidates.length === 0) {
-      candidates = alive.filter(u => u.buffs.invisible <= 0);
-    }
-    if (candidates.length === 0) candidates = alive;
-
-    let target = candidates[Math.floor(Math.random() * candidates.length)];
-    let coverMsg = "";
-
-    const mana = alive.find(u => u.ability.type === "cover" && u.id !== target.id);
-    if (mana) {
-      coverMsg = mana.name + "が" + target.name + "を庇った！ ";
-      target = mana;
+  function processNextEnemy() {
+    if (enemyIdx >= aliveEnemies.length) {
+      if (battle.units.every(u => u.currentHp <= 0)) {
+        setTimeout(() => {
+          alert("全滅してしまった……パーティを見直して再挑戦しよう！");
+          showScreen("screen-home");
+        }, 800);
+        return;
+      }
+      if (checkStageClear()) return;
+      endEnemyTurnCleanup();
+      return;
     }
 
-    const res = applyDamageToUnit(target, rawDmg, battle.stage.enemyName + "の「" + action.name + "」！ " + coverMsg);
-    setLog(res);
+    const enemy = aliveEnemies[enemyIdx];
+    enemyIdx++;
+    if (enemy.currentHp <= 0) {
+      processNextEnemy();
+      return;
+    }
+
+    const action = enemy.nextAction;
+    const rawDmg = Math.floor(enemy.atk * action.mult);
+
+    const charmedTarget = battle.enemies.find(e => e.currentHp > 0 && e.charmTurns > 0);
+    if (charmedTarget) {
+      charmedTarget.currentHp -= rawDmg;
+      setLog(enemy.name + "は幻惑に操られ、" + charmedTarget.name + "を攻撃！ " + rawDmg + " のダメージ！");
+      updateBattleUI();
+      setTimeout(processNextEnemy, 850);
+      return;
+    }
+
+    if (enemy.confuseTurns > 0 && Math.random() < 0.5) {
+      const selfDmg = Math.floor(rawDmg * 0.8);
+      enemy.currentHp -= selfDmg;
+      setLog(enemy.name + "は混乱している！ 誤って自身に " + selfDmg + " のダメージ！");
+      updateBattleUI();
+      setTimeout(processNextEnemy, 850);
+      return;
+    }
+
+    if (action.type === "all") {
+      let msgs = [enemy.name + "の「" + action.name + "」！"];
+      battle.units.forEach(u => {
+        if (u.currentHp > 0) {
+          msgs.push(applyDamageToUnit(u, rawDmg, "", enemy));
+        }
+      });
+      setLog(msgs.join(" "));
+    } else {
+      const currentAliveAllies = battle.units.filter(u => u.currentHp > 0);
+      if (currentAliveAllies.length === 0) {
+        processNextEnemy();
+        return;
+      }
+      let candidates = currentAliveAllies.filter(u => u.buffs.taunt > 0);
+      if (candidates.length === 0) {
+        candidates = currentAliveAllies.filter(u => u.buffs.invisible <= 0);
+      }
+      if (candidates.length === 0) candidates = currentAliveAllies;
+
+      let target = candidates[Math.floor(Math.random() * candidates.length)];
+      let coverMsg = "";
+
+      const mana = currentAliveAllies.find(u => u.ability.type === "cover" && u.id !== target.id);
+      if (mana) {
+        coverMsg = mana.name + "が" + target.name + "を庇った！ ";
+        target = mana;
+      }
+
+      const res = applyDamageToUnit(target, rawDmg, enemy.name + "の「" + action.name + "」！ " + coverMsg, enemy);
+      setLog(res);
+    }
+
+    updateBattleUI();
+    setTimeout(processNextEnemy, 850);
   }
 
-  updateBattleUI();
+  processNextEnemy();
+}
 
-  if (battle.units.every(u => u.currentHp <= 0)) {
-    setTimeout(() => {
-      alert("全滅してしまった……パーティを見直して再挑戦しよう！");
-      showScreen("screen-home");
-    }, 900);
-    return;
-  }
+function endEnemyTurnCleanup() {
+  battle.enemies.forEach(e => {
+    if (e.blindTurns > 0) e.blindTurns--;
+    if (e.confuseTurns > 0) e.confuseTurns--;
+    if (e.charmTurns > 0) e.charmTurns--;
+    e.nextAction = pickNextEnemyAction(e);
+  });
 
-  setTimeout(() => {
-    if (battle.enemyBlindTurns > 0) battle.enemyBlindTurns--;
-    battle.units.forEach(u => {
-      if (u.buffs.absEvade > 0) u.buffs.absEvade--;
-      if (u.buffs.absHit > 0) u.buffs.absHit--;
-      if (u.buffs.doping > 0) u.buffs.doping--;
-      if (u.buffs.invisible > 0) u.buffs.invisible--;
-      if (u.buffs.taunt > 0) u.buffs.taunt--;
-      if (u.buffs.dmgCutSelf > 0) u.buffs.dmgCutSelf--;
-      if (u.buffs.dmgCutAll > 0) u.buffs.dmgCutAll--;
-    });
+  battle.units.forEach(u => {
+    if (u.duetCd > 0) u.duetCd--;
+    if (u.buffs.absEvade > 0) u.buffs.absEvade--;
+    if (u.buffs.absHit > 0) u.buffs.absHit--;
+    if (u.buffs.doping > 0) u.buffs.doping--;
+    if (u.buffs.invisible > 0) u.buffs.invisible--;
+    if (u.buffs.taunt > 0) u.buffs.taunt--;
+    if (u.buffs.dmgCutSelf > 0) u.buffs.dmgCutSelf--;
+    if (u.buffs.dmgCutAll > 0) u.buffs.dmgCutAll--;
+  });
 
-    battle.nextEnemyAction = pickNextEnemyAction(battle.stage);
-    battle.turnIndex = -1;
-    nextTurn();
-  }, 1000);
+  battle.turnIndex = -1;
+  nextTurn();
 }
 
 function getGachaPool() {

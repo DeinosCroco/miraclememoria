@@ -272,6 +272,11 @@ button:disabled {
 .cmd-btn.atk { background: #ff7eb3; }
 .cmd-btn.skl1 { background: #9333ea; }
 .cmd-btn.skl2 { background: #ec4899; }
+.cmd-btn.duet {
+  background: linear-gradient(90deg, #ff5ca8, #38bdf8);
+  color: white;
+  border: 1px solid #fff;
+}
 
 .target-buttons {
   display: grid;
@@ -316,5 +321,40 @@ button:disabled {
   border: 2px solid #ffb3d9;
   background: #fff;
   vertical-align: middle;
+}
+
+.enemy-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 6px;
+}
+
+.enemy-card {
+  background: white;
+  border-radius: 12px;
+  padding: 8px 6px;
+  text-align: center;
+  border: 2px solid #d8b4fe;
+}
+
+.enemy-card.dead {
+  opacity: 0.35;
+}
+
+.enemy-card .enemy-emoji {
+  font-size: 38px;
+  margin: 2px 0;
+}
+
+.enemy-card .enemy-name {
+  font-size: 12px;
+  font-weight: bold;
+}
+
+.enemy-card .enemy-intent {
+  font-size: 9px;
+  padding: 2px 4px;
+  margin-bottom: 3px;
+  display: block;
 }
 
