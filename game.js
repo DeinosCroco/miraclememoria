@@ -975,6 +975,17 @@ function renderShopScreen() {
 
 function buyShopItem(itemId, cost) {
   if (state.points < cost) return;
+  const item = EXP_ITEMS.find(i => i.id === itemId);
+  if (!item) return;
+
+  const ok = confirm(
+    `【交換確認】\n\n` +
+    `対象：${item.emoji} ${item.name} ×1個\n` +
+    `消費ポイント：${cost}P（残り：${state.points - cost}P）\n\n` +
+    `この内容で交換してよろしいですか？`
+  );
+  if (!ok) return;
+
   state.points -= cost;
   state.items[itemId] = (state.items[itemId] || 0) + 1;
   saveGame();
@@ -983,6 +994,15 @@ function buyShopItem(itemId, cost) {
 
 function buySkipTicket(count, cost) {
   if (state.points < cost) return;
+
+  const ok = confirm(
+    `【交換確認】\n\n` +
+    `対象：🎫 スキップチケット ×${count}枚\n` +
+    `消費ポイント：${cost}P（残り：${state.points - cost}P）\n\n` +
+    `この内容で交換してよろしいですか？`
+  );
+  if (!ok) return;
+
   state.points -= cost;
   state.skipTickets = (state.skipTickets || 0) + count;
   saveGame();
@@ -998,6 +1018,19 @@ function buyShopChara(charId) {
   if (!isNew) {
     const p = ensureCharProgress(charId);
     if (p.awaken + p.dupes >= 5) return alert("すでに覚醒MAXです！");
+  }
+
+  const gainText = isNew ? "新規加入" : "覚醒素材 +1";
+  const ok = confirm(
+    `【キャラクター交換確認】\n\n` +
+    `対象：${c.emoji} ${c.name}（${gainText}）\n` +
+    `消費ポイント：${SHOP_CHARA_COST}P（残り：${state.points - SHOP_CHARA_COST}P）\n\n` +
+    `この内容で交換してよろしいですか？`
+  );
+  if (!ok) return;
+
+  if (!isNew) {
+    const p = ensureCharProgress(charId);
     p.dupes++;
   } else {
     state.ownedIds.push(charId);
