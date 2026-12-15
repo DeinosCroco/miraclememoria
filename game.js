@@ -51,6 +51,8 @@ function loadGame() {
   if (state.points === undefined) state.points = 0;
   if (!state.claimedAchievements) state.claimedAchievements = [];
   if (!state.stats) state.stats = { gachaCount: 0, duetCount: 0 };
+  if (!state.clearedTrainDungeons) state.clearedTrainDungeons = [];
+  if (state.skipTickets === undefined) state.skipTickets = 5;
 
   INITIAL_CHARA_IDS.forEach(id => {
     if (!state.ownedIds.includes(id)) {
@@ -159,13 +161,36 @@ function renderStages() {
     </div>`;
   }).join("");
 
+  const ticketBar = document.getElementById("skip-ticket-bar");
+  if (ticketBar) {
+    ticketBar.textContent = "🎫 スキップチケット所持数：" + (state.skipTickets || 0) + "枚（交換所で入手可能）";
+  }
+
   const trainList = document.getElementById("train-dungeon-list");
   if (trainList) {
+    const tickets = state.skipTickets || 0;
     trainList.innerHTML = TRAIN_DUNGEONS.map(td => {
       const dropItem = EXP_ITEMS.find(i => i.id === td.dropItemId);
+      const isCleared = state.clearedTrainDungeons.includes(td.id);
+
+      let skipBtns = `<button class="btn-skip" disabled>⚡未開放</button>`;
+      if (isCleared) {
+        const dis1 = tickets < 1 ? "disabled" : "";
+        const dis5 = tickets < 5 ? "disabled" : "";
+        skipBtns =
+          `<button class="btn-skip" ${dis1} onclick="skipTrainDungeon('${td.id}', 1)">⚡1回</button>` +
+          `<button class="btn-skip" ${dis5} onclick="skipTrainDungeon('${td.id}', 5)">⚡5回</button>`;
+      }
+
       return `<div class="stage-item">
-        <div><strong>${td.name}</strong><br><small>報酬: ${dropItem.emoji}${dropItem.name} ×${td.dropCount}</small></div>
-        <button class="btn-main" style="padding:8px 14px; font-size:13px;" onclick="startTrainBattle('${td.id}')">挑戦</button>
+        <div>
+          <strong>${td.name}</strong><br>
+          <small>報酬: ${dropItem.emoji}${dropItem.name} ×${td.dropCount}</small>
+        </div>
+        <div class="dungeon-btns">
+          <button class="btn-main" style="padding:8px 12px; font-size:12px;" onclick="startTrainBattle('${td.id}')">挑戦</button>
+          ${skipBtns}
+        </div>
       </div>`;
     }).join("");
   }
@@ -523,15 +548,28 @@ function checkStageClear() {
   if (battle.enemies.every(e => e.currentHp <= 0)) {
     setTimeout(() => {
       if (battle.stage.isTrainDungeon) {
+        if (!state.clearedTrainDungeons.includes(battle.stage.id)) {
+          state.clearedTrainDungeons.push(battle.stage.id);
+        }
         const item = EXP_ITEMS.find(i => i.id === battle.stage.dropItemId);
         state.items[item.id] = (state.items[item.id] || 0) + battle.stage.dropCount;
         saveGame();
-        alert(`育成ダンジョンクリア！\n${item.emoji} ${item.name} ×${battle.stage.dropCount} を獲得！`);
-        showScreen("screen-stage");
+
+        const retry = confirm(
+          "育成ダンジョンクリア！\n" +
+          item.emoji + " " + item.name + " ×" + battle.stage.dropCount + " を獲得！（現在所持数: " + state.items[item.id] + "個）\n\n" +
+          "もう一度同じダンジョンを周回しますか？"
+        );
+
+        if (retry) {
+          startTrainBattle(battle.stage.id);
+        } else {
+          showScreen("screen-stage");
+        }
         return;
       }
 
-      alert(`ステージクリア！ 魔導石 💎${battle.stage.reward} を獲得！`);
+      alert("ステージクリア！ 魔導石 💎" + battle.stage.reward + " を獲得！");
       state.gems += battle.stage.reward;
       if (battle.stage.id > state.clearedStage) state.clearedStage = battle.stage.id;
 
@@ -882,6 +920,11 @@ const SHOP_EXP_CATALOG = [
   { itemId: "exp_l", cost: 80 }
 ];
 const SHOP_CHARA_COST = 500;
+const SHOP_TICKET_PACKS = [
+  { count: 1, cost: 10, label: "1枚 (10P)" },
+  { count: 5, cost: 40, label: "5枚 (40P)" },
+  { count: 10, cost: 70, label: "10枚 (70P)" }
+];
 
 function renderShopScreen() {
   document.getElementById("shop-point-count").textContent = state.points;
@@ -896,6 +939,17 @@ function renderShopScreen() {
       '<button class="btn-exchange" ' + disabled + ' onclick="buyShopItem(\'' + item.id + '\', ' + entry.cost + ')">' + entry.cost + 'P で交換</button>' +
     '</div>';
   }).join("");
+
+  const ticketBtnsHtml = SHOP_TICKET_PACKS.map(pack => {
+    const dis = state.points < pack.cost ? "disabled" : "";
+    return '<button class="btn-exchange pack" ' + dis + ' onclick="buySkipTicket(' + pack.count + ', ' + pack.cost + ')">' + pack.label + '</button>';
+  }).join("");
+
+  itemList.innerHTML +=
+    '<div class="shop-row">' +
+      '<div><strong>🎫 スキップチケット</strong>（まとめ買いでお得！）<br><small>所持数: ' + (state.skipTickets || 0) + '枚</small></div>' +
+      '<div class="shop-pack-btns">' + ticketBtnsHtml + '</div>' +
+    '</div>';
 
   const charaList = document.getElementById("shop-chara-list");
   charaList.innerHTML = CHARACTERS.map(c => {
@@ -923,6 +977,14 @@ function buyShopItem(itemId, cost) {
   if (state.points < cost) return;
   state.points -= cost;
   state.items[itemId] = (state.items[itemId] || 0) + 1;
+  saveGame();
+  renderShopScreen();
+}
+
+function buySkipTicket(count, cost) {
+  if (state.points < cost) return;
+  state.points -= cost;
+  state.skipTickets = (state.skipTickets || 0) + count;
   saveGame();
   renderShopScreen();
 }
@@ -981,6 +1043,9 @@ function renderTrainScreen() {
       ? "覚醒MAX（上限Lv.100）"
       : "✨ 覚醒する（上限+10 / 同キャラ所持: " + st.dupes + "）";
 
+    const totalOwnedItems = EXP_ITEMS.reduce((sum, item) => sum + ((state.items && state.items[item.id]) || 0), 0);
+    const canBulk = totalOwnedItems > 0 && !isMaxLv;
+
     return '<div class="detail-card">' +
       '<div class="detail-header">' +
         '<span>' + getCharaIcon(c, 36) + ' ' + c.name + '</span>' +
@@ -989,6 +1054,7 @@ function renderTrainScreen() {
       '<div>HP:' + st.hp + ' / MP:' + st.mp + ' / 攻撃:' + st.atk + '</div>' +
       '<div style="font-size:10px; color:#666;">次のレベルまで: ' + (isMaxLv ? "MAX" : (st.nextExp - st.exp) + " EXP") + '</div>' +
       '<div class="train-actions">' + expBtns + '</div>' +
+      '<button class="btn-bulk-exp" ' + (canBulk ? "" : "disabled") + ' onclick="bulkUseExpItems(\'' + id + '\')">⚡ 一括強化（上限までまとめて使用）</button>' +
       '<button class="btn-awaken" ' + (canAwaken ? "" : "disabled") + ' onclick="awakenChara(\'' + id + '\')">' + awakenLabel + '</button>' +
     '</div>';
   }).join("");
@@ -1010,6 +1076,85 @@ function useExpItem(charId, itemId) {
     p.lv++;
   }
   if (p.lv >= st.maxLv) p.exp = 0;
+
+  saveGame();
+  renderTrainScreen();
+}
+
+function bulkUseExpItems(charId) {
+  const c = getChara(charId);
+  const p = ensureCharProgress(charId);
+  const st = getCharStats(c);
+  if (st.lv >= st.maxLv) return;
+
+  // 仮のレベル・経験値でシミュレーションし、上限到達に必要な最小アイテム数を計算
+  let simLv = p.lv;
+  let simExp = p.exp;
+  let usedCounts = { exp_s: 0, exp_m: 0, exp_l: 0 };
+
+  // 大 → 中 → 小 の順で効率よく消費（オーバー分が少ない場合は小・中を優先）
+  const order = ["exp_l", "exp_m", "exp_s"];
+
+  for (const itemId of order) {
+    const item = EXP_ITEMS.find(i => i.id === itemId);
+    const available = (state.items && state.items[itemId]) || 0;
+
+    for (let i = 0; i < available; i++) {
+      if (simLv >= st.maxLv) break;
+
+      // 残り必要経験値より大きいアイテムを使おうとした場合、小さいアイテムで足りるならスキップ
+      let remainTotalExp = 0;
+      let tmpLv = simLv;
+      let tmpExp = simExp;
+      while (tmpLv < st.maxLv) {
+        remainTotalExp += (tmpLv * 100) - tmpExp;
+        tmpLv++;
+        tmpExp = 0;
+      }
+      if (itemId === "exp_l" && remainTotalExp <= 360 && ((state.items.exp_m || 0) - usedCounts.exp_m) * 180 + ((state.items.exp_s || 0) - usedCounts.exp_s) * 50 >= remainTotalExp) {
+        break;
+      }
+      if (itemId === "exp_m" && remainTotalExp <= 100 && ((state.items.exp_s || 0) - usedCounts.exp_s) * 50 >= remainTotalExp) {
+        break;
+      }
+
+      usedCounts[itemId]++;
+      simExp += item.exp;
+      while (simLv < st.maxLv && simExp >= simLv * 100) {
+        simExp -= simLv * 100;
+        simLv++;
+      }
+      if (simLv >= st.maxLv) simExp = 0;
+    }
+  }
+
+  const totalUsed = usedCounts.exp_s + usedCounts.exp_m + usedCounts.exp_l;
+  if (totalUsed === 0) return alert("使用できる育成アイテムがありません！");
+
+  // 確認メッセージの組み立て
+  let detailLines = [];
+  EXP_ITEMS.forEach(item => {
+    if (usedCounts[item.id] > 0) {
+      detailLines.push(`・${item.emoji} ${item.name} ×${usedCounts[item.id]}個`);
+    }
+  });
+
+  const ok = confirm(
+    `【${c.name} の一括強化確認】\n\n` +
+    `レベル変化：Lv.${p.lv} → Lv.${simLv}${simLv >= st.maxLv ? "（上限到達！）" : ""}\n\n` +
+    `消費するアイテム：\n` +
+    detailLines.join("\n") + `\n\n` +
+    `この内容で一括使用しますか？`
+  );
+
+  if (!ok) return;
+
+  // 実際に消費して反映
+  EXP_ITEMS.forEach(item => {
+    state.items[item.id] = (state.items[item.id] || 0) - usedCounts[item.id];
+  });
+  p.lv = simLv;
+  p.exp = simExp;
 
   saveGame();
   renderTrainScreen();
@@ -1130,6 +1275,28 @@ function claimAchievement(achId) {
   document.getElementById("gem-count").textContent = state.gems;
   alert("🏆 実績「" + ach.title + "」達成！\n魔導石 💎" + ach.reward + " を受け取りました！");
   renderAchieveScreen();
+}
+
+function skipTrainDungeon(trainId, times) {
+  const td = TRAIN_DUNGEONS.find(t => t.id === trainId);
+  if (!td || !state.clearedTrainDungeons.includes(trainId)) return;
+
+  if ((state.skipTickets || 0) < times) {
+    return alert("スキップチケットが足りません！（必要: " + times + "枚）");
+  }
+
+  state.skipTickets -= times;
+  const item = EXP_ITEMS.find(i => i.id === td.dropItemId);
+  const gained = td.dropCount * times;
+  state.items[item.id] = (state.items[item.id] || 0) + gained;
+  saveGame();
+
+  alert(
+    `⚡ スキップ完了（チケット${times}枚消費）！\n` +
+    `${item.emoji} ${item.name} ×${gained} を獲得！（所持: ${state.items[item.id]}個）\n` +
+    `残りチケット: ${state.skipTickets}枚`
+  );
+  renderStages();
 }
 
 loadGame();

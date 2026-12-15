@@ -528,3 +528,52 @@ button:disabled {
   border-radius: 10px;
   margin-left: 6px;
 }
+
+.dungeon-btns {
+  display: flex;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.btn-skip {
+  background: linear-gradient(90deg, #10b981, #059669);
+  color: white;
+  padding: 8px 10px;
+  font-size: 12px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+
+.ticket-bar {
+  background: white;
+  border: 2px solid #6ee7b7;
+  border-radius: 10px;
+  padding: 8px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: bold;
+  color: #047857;
+}
+
+.shop-pack-btns {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.btn-exchange.pack {
+  padding: 6px 8px;
+  font-size: 11px;
+}
+
+.btn-bulk-exp {
+  width: 100%;
+  margin-top: 6px;
+  background: linear-gradient(90deg, #3b82f6, #8b5cf6);
+  color: white;
+  padding: 7px;
+  font-size: 11px;
+  border-radius: 8px;
+}
+
