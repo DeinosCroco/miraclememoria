@@ -375,6 +375,10 @@ const ACHIEVEMENTS = [
   { id: "ach_duet1", title: "心の共鳴", desc: "魔法重奏《マギアハルモニア》を1回発動する", reward: 200, check: (s) => (s.stats.duetCount || 0) >= 1 },
   { id: "ach_sleep_evade", title: "すごい寝相", desc: "メイリンが眠った状態で攻撃を回避する", reward: 200, secret: true, check: (s) => !!s.stats.sleepEvade },
   { id: "ach_nurikabe", title: "ぬりかべだ！！！", desc: "不可視状態のマナが仲間を庇う", reward: 200, secret: true, check: (s) => !!s.stats.nurikabe },
-  { id: "ach_no_hit", title: "当たらなければどうということはない", desc: "庇ったマナが攻撃を回避する", reward: 200, secret: true, check: (s) => !!s.stats.coverEvade }
+  { id: "ach_no_hit", title: "当たらなければどうということはない", desc: "庇ったマナが攻撃を回避する", reward: 200, secret: true, check: (s) => !!s.stats.coverEvade },
+  { id: "ach_nikuman2", title: "オカワリ！", desc: "メイリンが1バトル中に2回以上肉まんを使う", reward: 200, secret: true, check: (s) => !!s.stats.nikuman2 },
+  { id: "ach_shy_momoko", title: "はずかしいよお🫣", desc: "ももこが自分自身に認識阻害を使用する", reward: 200, secret: true, check: (s) => !!s.stats.shyMomoko },
+  { id: "ach_cute_mana", title: "可愛くなれたよね？", desc: "マナでミラーリアの攻撃を反射する", reward: 300, secret: true, hideTitle: true, check: (s) => !!s.stats.cuteMana }
+
 ];
 

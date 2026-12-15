@@ -524,14 +524,24 @@ function executeAction(u, key, target) {
         battle.busy = false;
         updateBattleUI();
         return;
-       case "nikuman":
+      case "nikuman":
         u.currentHp = Math.min(u.maxHp, u.currentHp + skill.heal);
         setLog(u.name + "は肉まんを食べた！ HPが " + skill.heal + " 回復！");
+        // 実績「オカワリ！」：メイリン(c002)が肉まんを2回以上使用（初期5回から2回消費＝残り3回以下）
+        if (u.id === "c002" && u.usesLeft.skill2 <= 3) {
+          state.stats.nikuman2 = true;
+          saveGame();
+        }
         break;
       case "stealth_blind":
         target.buffs.invisible = skill.turns;
         battle.enemies.forEach(e => { if (e.currentHp > 0) e.blindTurns = skill.turns; });
         setLog(u.name + "の「" + skill.name + "」！ " + target.name + "が不可視になり、敵全体が認識不可に！");
+        // 実績「はずかしいよお🫣」：ももこ(c003)が自分自身に認識阻害を使用
+        if (u.id === "c003" && target.id === "c003") {
+          state.stats.shyMomoko = true;
+          saveGame();
+        }
         break;
       case "taunt_blind":
         target.buffs.taunt = skill.turns;
@@ -799,6 +809,12 @@ function enemyTurn() {
           const reflectDmg = Math.floor(rawDmg * 1.2);
           totalReflectDmg += reflectDmg;
           msgs.push(u.name + "は軽減バリアでダメージを無効化し、" + reflectDmg + "ダメージを反射！");
+
+          // 実績「可愛くなれたよね？」：マナ(c004)でミラーリアの攻撃を反射
+          if (u.id === "c004") {
+            state.stats.cuteMana = true;
+            saveGame();
+          }
         } else {
           msgs.push(applyDamageToUnit(u, rawDmg, "", enemy));
         }
@@ -1425,11 +1441,12 @@ function renderAchieveScreen() {
     }
 
     const isHidden = ach.secret && !isDone && !isClaimed;
+    const displayTitle = (isHidden && ach.hideTitle) ? "？？？" : ach.title;
     const displayDesc = isHidden ? "？？？" : ach.desc;
 
     return '<div class="' + rowClass + '">' +
       '<div>' +
-        '<strong>' + ach.title + '</strong>（報酬: 💎' + ach.reward + '）<br>' +
+        '<strong>' + displayTitle + '</strong>（報酬: 💎' + ach.reward + '）<br>' +
         '<small>' + displayDesc + '</small>' +
       '</div>' +
       btnHtml +
