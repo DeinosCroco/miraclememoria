@@ -1061,21 +1061,67 @@ function renderTrainScreen() {
 }
 
 function useExpItem(charId, itemId) {
-  if (!state.items || (state.items[itemId] || 0) <= 0) return;
+  const owned = (state.items && state.items[itemId]) || 0;
+  if (owned <= 0) return;
+
   const c = getChara(charId);
   const p = ensureCharProgress(charId);
   const st = getCharStats(c);
   if (st.lv >= st.maxLv) return;
 
   const item = EXP_ITEMS.find(i => i.id === itemId);
-  state.items[itemId]--;
-  p.exp += item.exp;
 
-  while (p.lv < st.maxLv && p.exp >= p.lv * 100) {
-    p.exp -= p.lv * 100;
-    p.lv++;
+  // 上限レベルに到達するまでに必要な最大個数を計算（無駄遣い防止）
+  let remainTotalExp = 0;
+  let tmpLv = p.lv;
+  let tmpExp = p.exp;
+  while (tmpLv < st.maxLv) {
+    remainTotalExp += (tmpLv * 100) - tmpExp;
+    tmpLv++;
+    tmpExp = 0;
   }
-  if (p.lv >= st.maxLv) p.exp = 0;
+  const neededMax = Math.ceil(remainTotalExp / item.exp);
+  const maxUsable = Math.min(owned, neededMax);
+
+  // 1. 個数の入力（初期値は1、上限まで必要な分が最大値）
+  const input = prompt(
+    `${item.emoji} ${item.name}（1個あたり +${item.exp} EXP）\n` +
+    `現在の所持数：${owned}個（上限Lv.${st.maxLv}までに必要な最大数：${neededMax}個）\n\n` +
+    `使用する個数を入力してください（1〜${maxUsable}）：`,
+    "1"
+  );
+
+  if (input === null) return; // キャンセル時
+  const count = parseInt(input, 10);
+
+  if (isNaN(count) || count < 1 || count > maxUsable) {
+    alert(`1〜${maxUsable} の間の半角数字を入力してください。`);
+    return;
+  }
+
+  // 2. 使用後のレベル・経験値をシミュレーション
+  let simLv = p.lv;
+  let simExp = p.exp + item.exp * count;
+  while (simLv < st.maxLv && simExp >= simLv * 100) {
+    simExp -= simLv * 100;
+    simLv++;
+  }
+  if (simLv >= st.maxLv) simExp = 0;
+
+  // 3. 消費前の最終確認ダイアログ
+  const ok = confirm(
+    `【${c.name} の育成確認】\n\n` +
+    `使用アイテム：${item.emoji} ${item.name} ×${count}個\n` +
+    `レベル変化：Lv.${p.lv} → Lv.${simLv}${simLv >= st.maxLv ? "（上限到達！）" : ""}\n\n` +
+    `この内容で消費してよろしいですか？`
+  );
+
+  if (!ok) return;
+
+  // 4. 実際に消費して保存
+  state.items[itemId] -= count;
+  p.lv = simLv;
+  p.exp = simExp;
 
   saveGame();
   renderTrainScreen();
