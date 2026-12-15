@@ -49,6 +49,8 @@ function loadGame() {
   if (!state.charData) state.charData = {};
   if (!state.items) state.items = { exp_s: 2, exp_m: 0, exp_l: 0 };
   if (state.points === undefined) state.points = 0;
+  if (!state.claimedAchievements) state.claimedAchievements = [];
+  if (!state.stats) state.stats = { gachaCount: 0, duetCount: 0 };
 
   INITIAL_CHARA_IDS.forEach(id => {
     if (!state.ownedIds.includes(id)) {
@@ -69,6 +71,7 @@ function showScreen(screenId) {
   if (screenId === "screen-gacha") renderGachaScreen();
   if (screenId === "screen-train") renderTrainScreen();
   if (screenId === "screen-shop") renderShopScreen();
+  if (screenId === "screen-achieve") renderAchieveScreen();
 }
 
 function getChara(id) {
@@ -92,6 +95,13 @@ function renderHome() {
       <div style="font-weight:bold; font-size:13px;">${c.name}</div>
       <div style="font-size:10px; color:#7c2ae8;">特性: ${c.ability.name}</div>
     </div>`;
+  const claimableCount = ACHIEVEMENTS.filter(a => a.check(state) && !state.claimedAchievements.includes(a.id)).length;
+  const achBtn = document.getElementById("btn-achieve-nav");
+  if (achBtn) {
+    achBtn.innerHTML = claimableCount > 0
+      ? '🏆 実績 <span class="badge-dot">' + claimableCount + '</span>'
+      : '🏆 実績';
+  }
   }).join("");
 }
 
@@ -498,6 +508,7 @@ function executeAction(u, key, target) {
         target.confuseTurns = skill.turns;
         if (skill.cooldown) u.duetCd = skill.cooldown;
         setLog("💞魔法重奏《マギアハルモニア》「" + skill.name + "」！ " + target.name + "に幻惑と混乱(3T)を付与！");
+        state.stats.duetCount = (state.stats.duetCount || 0) + 1;
         break;
     }
   }
@@ -586,13 +597,30 @@ function nextTurn() {
   updateBattleUI();
 }
 
-function applyDamageToUnit(unit, rawDmg, logPrefix, attackerEnemy) {
+function applyDamageToUnit(unit, rawDmg, logPrefix, attackerEnemy, isCovering = false) {
+  let evaded = false;
+  let evadeMsg = "";
+
   if (unit.buffs.absEvade > 0) {
-    return logPrefix + unit.name + "は絶対回避で攻撃をかわした！";
+    evaded = true;
+    evadeMsg = logPrefix + unit.name + "は絶対回避で攻撃をかわした！";
+  } else if (attackerEnemy && attackerEnemy.blindTurns > 0 && Math.random() < 0.45) {
+    evaded = true;
+    evadeMsg = logPrefix + "敵は認識不可で攻撃を外した！";
   }
 
-  if (attackerEnemy && attackerEnemy.blindTurns > 0 && Math.random() < 0.45) {
-    return logPrefix + "敵は認識不可で攻撃を外した！";
+  if (evaded) {
+    // 実績「すごい寝相」：メイリン(c002)が睡眠中に回避
+    if (unit.id === "c002" && unit.sleepTurns > 0) {
+      state.stats.sleepEvade = true;
+      saveGame();
+    }
+    // 実績「当たらなければどうということはない」：庇ったマナ(c004)が回避
+    if (isCovering && unit.id === "c004") {
+      state.stats.coverEvade = true;
+      saveGame();
+    }
+    return evadeMsg;
   }
 
   let dmg = rawDmg;
@@ -678,14 +706,22 @@ function enemyTurn() {
 
       let target = candidates[Math.floor(Math.random() * candidates.length)];
       let coverMsg = "";
+      let isCovering = false;
 
       const mana = currentAliveAllies.find(u => u.ability.type === "cover" && u.id !== target.id);
       if (mana) {
         coverMsg = mana.name + "が" + target.name + "を庇った！ ";
         target = mana;
+        isCovering = true;
+
+        // 実績「ぬりかべだ！！！」：不可視状態のマナ(c004)が仲間を庇う
+        if (mana.id === "c004" && mana.buffs.invisible > 0) {
+          state.stats.nurikabe = true;
+          saveGame();
+        }
       }
 
-      const res = applyDamageToUnit(target, rawDmg, enemy.name + "の「" + action.name + "」！ " + coverMsg, enemy);
+      const res = applyDamageToUnit(target, rawDmg, `${enemy.name}の「${action.name}」！ ${coverMsg}`, enemy, isCovering);
       setLog(res);
     }
 
@@ -752,6 +788,8 @@ function pullGacha(times = 1) {
     return alert("魔導石が足りません！（必要: 💎" + cost + "）");
   }
   state.gems -= cost;
+
+  state.stats.gachaCount = (state.stats.gachaCount || 0) + times;
 
   let results = [];
   for (let i = 0; i < times; i++) {
@@ -1033,6 +1071,65 @@ function openUnitDetail(index) {
 
 function closeUnitDetail() {
   document.getElementById("unit-detail-modal").style.display = "none";
+}
+
+// ==========================================
+// 実績（ミッション）画面の処理
+// ==========================================
+function renderAchieveScreen() {
+  const list = document.getElementById("achieve-list");
+  if (!list) return;
+
+  // 未受取の達成済み実績を一番上に並べる
+  const sorted = [...ACHIEVEMENTS].sort((a, b) => {
+    const aClaimed = state.claimedAchievements.includes(a.id);
+    const bClaimed = state.claimedAchievements.includes(b.id);
+    const aDone = a.check(state);
+    const bDone = b.check(state);
+    const aScore = aClaimed ? 2 : (aDone ? 0 : 1);
+    const bScore = bClaimed ? 2 : (bDone ? 0 : 1);
+    return aScore - bScore;
+  });
+
+  list.innerHTML = sorted.map(ach => {
+    const isClaimed = state.claimedAchievements.includes(ach.id);
+    const isDone = ach.check(state);
+
+    let rowClass = "achieve-row";
+    let btnHtml = '<button class="btn-claim" disabled>未達成</button>';
+
+    if (isClaimed) {
+      rowClass += " claimed";
+      btnHtml = '<button class="btn-claim" disabled>受取済</button>';
+    } else if (isDone) {
+      rowClass += " ready";
+      btnHtml = '<button class="btn-claim" onclick="claimAchievement(\'' + ach.id + '\')">💎' + ach.reward + ' 受取</button>';
+    }
+
+    const isHidden = ach.secret && !isDone && !isClaimed;
+    const displayDesc = isHidden ? "？？？" : ach.desc;
+
+    return '<div class="' + rowClass + '">' +
+      '<div>' +
+        '<strong>' + ach.title + '</strong>（報酬: 💎' + ach.reward + '）<br>' +
+        '<small>' + displayDesc + '</small>' +
+      '</div>' +
+      btnHtml +
+    '</div>';
+  }).join("");
+}
+
+function claimAchievement(achId) {
+  const ach = ACHIEVEMENTS.find(a => a.id === achId);
+  if (!ach || state.claimedAchievements.includes(achId) || !ach.check(state)) return;
+
+  state.claimedAchievements.push(achId);
+  state.gems += ach.reward;
+  saveGame();
+
+  document.getElementById("gem-count").textContent = state.gems;
+  alert("🏆 実績「" + ach.title + "」達成！\n魔導石 💎" + ach.reward + " を受け取りました！");
+  renderAchieveScreen();
 }
 
 loadGame();

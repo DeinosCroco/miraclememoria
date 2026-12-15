@@ -28,13 +28,15 @@
         <h3>出撃パーティ（最大4人）</h3>
         <div id="home-party-list" class="card-grid"></div>
       </div>
-      <div class="menu-buttons">
+       <div class="menu-buttons">
         <button class="btn-main" onclick="showScreen('screen-stage')">⚔️ クエスト出撃</button>
         <button class="btn-sub" onclick="showScreen('screen-train')">✨ 育成・覚醒</button>
         <button class="btn-sub" onclick="showScreen('screen-party')">💖 編成・キャラ詳細</button>
         <button class="btn-gacha" onclick="showScreen('screen-gacha')">🌟 魔法少女ガチャ</button>
         <button class="btn-sub" onclick="showScreen('screen-shop')">🏪 交換所</button>
+        <button id="btn-achieve-nav" class="btn-sub" onclick="showScreen('screen-achieve')">🏆 実績</button>
       </div>
+
     </section>
 
     <!-- ステージ選択画面 -->
@@ -134,6 +136,14 @@
       <div id="shop-chara-list" class="list-container"></div>
       <button class="btn-back" onclick="showScreen('screen-home')">もどる</button>
     </section>
+
+    <!-- 8. 実績画面 -->
+    <section id="screen-achieve" class="screen">
+      <h2>実績・ミッション</h2>
+      <div id="achieve-list" class="list-container"></div>
+      <button class="btn-back" onclick="showScreen('screen-home')">もどる</button>
+    </section>
+
   </div>
 
   <script src="data.js"></script>

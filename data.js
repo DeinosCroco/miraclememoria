@@ -338,3 +338,20 @@ const TRAIN_DUNGEONS = [
     ]
   }
 ];
+
+// ==========================================
+// 実績（ミッション）定義
+// ==========================================
+const ACHIEVEMENTS = [
+  { id: "ach_stage1", title: "はじめての勝利", desc: "第1話をクリアする", reward: 100, check: (s) => s.clearedStage >= 1 },
+  { id: "ach_stage3", title: "月夜の決着", desc: "第3話をクリアする", reward: 200, check: (s) => s.clearedStage >= 3 },
+  { id: "ach_stage4", title: "幻影の突破者", desc: "第4話をクリアする", reward: 300, check: (s) => s.clearedStage >= 4 },
+  { id: "ach_gacha10", title: "運命の召喚士", desc: "ガチャを累計10回引く", reward: 150, check: (s) => (s.stats.gachaCount || 0) >= 10 },
+  { id: "ach_lv10", title: "成長する魔法少女", desc: "いずれかのキャラをLv.10以上にする", reward: 150, check: (s) => Object.values(s.charData || {}).some(c => c.lv >= 10) },
+  { id: "ach_awaken1", title: "さらなる高みへ", desc: "いずれかのキャラを1回以上覚醒する", reward: 200, check: (s) => Object.values(s.charData || {}).some(c => c.awaken >= 1) },
+  { id: "ach_duet1", title: "心の共鳴", desc: "魔法重奏《マギアハルモニア》を1回発動する", reward: 200, check: (s) => (s.stats.duetCount || 0) >= 1 },
+  { id: "ach_sleep_evade", title: "すごい寝相", desc: "メイリンが眠った状態で攻撃を回避する", reward: 200, secret: true, check: (s) => !!s.stats.sleepEvade },
+  { id: "ach_nurikabe", title: "ぬりかべだ！！！", desc: "不可視状態のマナが仲間を庇う", reward: 200, secret: true, check: (s) => !!s.stats.nurikabe },
+  { id: "ach_no_hit", title: "当たらなければどうということはない", desc: "庇ったマナが攻撃を回避する", reward: 200, secret: true, check: (s) => !!s.stats.coverEvade }
+];
+

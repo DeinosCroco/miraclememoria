@@ -488,3 +488,43 @@ button:disabled {
   border-radius: 10px;
   white-space: nowrap;
 }
+
+.achieve-row {
+  background: white;
+  border: 2px solid #e0c3fc;
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.achieve-row.ready {
+  border-color: #f59e0b;
+  background: #fffbeb;
+}
+
+.achieve-row.claimed {
+  opacity: 0.6;
+}
+
+.btn-claim {
+  background: linear-gradient(90deg, #f59e0b, #ec4899);
+  color: white;
+  padding: 8px 12px;
+  font-size: 11px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+
+.badge-dot {
+  display: inline-block;
+  background: #ef4444;
+  color: white;
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: 10px;
+  margin-left: 6px;
+}
