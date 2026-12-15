@@ -147,7 +147,6 @@ function toggleParty(id) {
   saveGame();
   renderPartyEdit();
 }
-
 function renderStages() {
   const list = document.getElementById("stage-list");
   list.innerHTML = STAGES.map(st => {
@@ -155,8 +154,15 @@ function renderStages() {
     const btnAttr = unlocked ? `onclick="startBattle(${st.id}, false)"` : "disabled";
     const btnText = unlocked ? "出撃" : "未解放";
     const enemyNames = st.enemies.map(e => e.name).join("・");
+    const recHtml = st.recommended
+      ? `<div style="font-size:11px; color:#ff5ca8; font-weight:bold; margin-top:2px;">✨ 推奨キャラ：${st.recommended}</div>`
+      : "";
+
     return `<div class="stage-item">
-      <div><strong>${st.name}</strong><br><small>敵: ${enemyNames} / 報酬: 💎${st.reward}</small></div>
+      <div>
+        <strong>${st.name}</strong>${recHtml}
+        <small>敵: ${enemyNames} / 報酬: 💎${st.reward}</small>
+      </div>
       <button class="btn-main" style="padding:8px 14px; font-size:13px;" ${btnAttr}>${btnText}</button>
     </div>`;
   }).join("");
@@ -210,8 +216,11 @@ function startTrainBattle(trainId) {
   startBattleWithStageObj(tempStage);
 }
 
-function pickNextEnemyAction(stage) {
-  return stage.actions[Math.floor(Math.random() * stage.actions.length)];
+function pickNextEnemyAction(enemy, step = 0) {
+  if (enemy.pattern && enemy.pattern.length > 0) {
+    return enemy.pattern[step % enemy.pattern.length];
+  }
+  return enemy.actions[Math.floor(Math.random() * enemy.actions.length)];
 }
 
 function startBattle(stageId) {
@@ -230,7 +239,9 @@ function startBattleWithStageObj(st) {
       blindTurns: 0,
       confuseTurns: 0,
       charmTurns: 0,
-      nextAction: pickNextEnemyAction(e)
+      actionStep: 0,
+      isCharging: false,
+      nextAction: pickNextEnemyAction(e, 0)
     })),
        units: state.partyIds.map(id => {
       const c = getChara(id);
@@ -291,15 +302,24 @@ function updateBattleUI() {
     const pct = Math.max(0, (e.currentHp / e.maxHp) * 100);
 
     let intentHtml = "";
-    if (hasForesight && e.currentHp > 0 && e.nextAction) {
-      const typeText = e.nextAction.type === "all" ? "全体" : "単体";
-      intentHtml = `<div class="enemy-intent">🕰️ ${e.nextAction.name}(${typeText})</div>`;
+    if (e.currentHp > 0 && e.nextAction) {
+      if (e.isCharging) {
+        intentHtml = `<div class="enemy-intent" style="background:#fee2e2; color:#b91c1c; border-color:#ef4444;">⚠️ 次ターン大技発動！軽減を貼ろう！</div>`;
+      } else if (hasForesight) {
+        const typeText = e.nextAction.type === "charge"
+          ? "溜め"
+          : (e.nextAction.type === "all" || e.nextAction.type === "all_reflectable") ? "全体" : "単体";
+        intentHtml = `<div class="enemy-intent">🕰️ ${e.nextAction.name}(${typeText})</div>`;
+      }
     }
 
     let eTags = [];
-    if (e.blindTurns > 0) eTags.push(`<span class="tag debuff">認識不可(${e.blindTurns})</span>`);
-    if (e.confuseTurns > 0) eTags.push(`<span class="tag debuff">混乱(${e.confuseTurns})</span>`);
-    if (e.charmTurns > 0) eTags.push(`<span class="tag debuff">幻惑(${e.charmTurns})</span>`);
+    if (e.dmgCut > 0) eTags.push('<span class="tag buff">ダメカット' + Math.round(e.dmgCut * 100) + '%</span>');
+    if (e.immuneCharm) eTags.push('<span class="tag">幻惑無効</span>');
+    if (e.confuseResist) eTags.push('<span class="tag">混乱耐性</span>');
+    if (e.blindTurns > 0) eTags.push('<span class="tag debuff">認識不可(' + e.blindTurns + ')</span>');
+    if (e.confuseTurns > 0) eTags.push('<span class="tag debuff">混乱(' + e.confuseTurns + ')</span>');
+    if (e.charmTurns > 0) eTags.push('<span class="tag debuff">幻惑(' + e.charmTurns + ')</span>');
 
     return `<div class="enemy-card ${dead}">
       ${intentHtml}
@@ -461,6 +481,11 @@ function calcDamage(attacker, power, targetEnemy) {
   const isCrit = Math.random() * 100 < attacker.battleCrit;
   if (isCrit) dmg = Math.floor(dmg * 1.5);
 
+  // 敵のダメージカット適用（反射ダメージには影響しない）
+  if (targetEnemy && targetEnemy.dmgCut > 0) {
+    dmg = Math.floor(dmg * (1 - targetEnemy.dmgCut));
+  }
+
   return { dmg, isCrit };
 }
 
@@ -468,11 +493,12 @@ function executeAction(u, key, target) {
   battle.busy = true;
 
   if (key === "normal") {
-    u.currentMp = Math.min(u.maxMp, u.currentMp + 5);
     if (u.normal.type === "shield_guard") {
+      u.currentMp = Math.min(u.maxMp, u.currentMp + 12);
       u.buffs.shieldOnce = true;
-      setLog(`${u.name}は「${u.normal.name}」を構えた！ 次の被ダメージを軽減する！（MP+5）`);
+      setLog(`${u.name}は「${u.normal.name}」を構えた！ 次の被ダメージを軽減する！（MP+12）`);
     } else {
+      u.currentMp = Math.min(u.maxMp, u.currentMp + 5);
       const res = calcDamage(u, u.normal.power, target);
       target.currentHp -= res.dmg;
       const critText = res.isCrit ? "（会心！）" : "";
@@ -529,11 +555,16 @@ function executeAction(u, key, target) {
         setLog(u.name + "の「" + skill.name + "」！ 敵全体が混乱状態になった！");
         break;
       case "duet_rabbit":
-        target.charmTurns = skill.turns;
         target.confuseTurns = skill.turns;
         if (skill.cooldown) u.duetCd = skill.cooldown;
-        setLog("💞魔法重奏《マギアハルモニア》「" + skill.name + "」！ " + target.name + "に幻惑と混乱(3T)を付与！");
         state.stats.duetCount = (state.stats.duetCount || 0) + 1;
+
+        if (target.immuneCharm) {
+          setLog("💞魔法重奏《マギアハルモニア》「" + skill.name + "」！ " + target.name + "は幻惑を無効化した！（混乱のみ付与）");
+        } else {
+          target.charmTurns = skill.turns;
+          setLog("💞魔法重奏《マギアハルモニア》「" + skill.name + "」！ " + target.name + "に幻惑と混乱(3T)を付与！");
+        }
         break;
     }
   }
@@ -681,6 +712,7 @@ function enemyTurn() {
   let enemyIdx = 0;
 
   function processNextEnemy() {
+    // 全ての敵が行動し終えたら終了判定へ
     if (enemyIdx >= aliveEnemies.length) {
       if (battle.units.every(u => u.currentHp <= 0)) {
         setTimeout(() => {
@@ -704,6 +736,7 @@ function enemyTurn() {
     const action = enemy.nextAction;
     const rawDmg = Math.floor(enemy.atk * action.mult);
 
+    // 1. 幻惑状態（敵が幻惑状態の敵を攻撃する）
     const charmedTarget = battle.enemies.find(e => e.currentHp > 0 && e.charmTurns > 0);
     if (charmedTarget) {
       charmedTarget.currentHp -= rawDmg;
@@ -713,15 +746,76 @@ function enemyTurn() {
       return;
     }
 
-    if (enemy.confuseTurns > 0 && Math.random() < 0.5) {
-      const selfDmg = Math.floor(rawDmg * 0.8);
+    // 2. 混乱状態（通常30%、耐性あり10%で発動）
+    const confuseChance = enemy.confuseResist ? 0.10 : 0.30;
+    if (enemy.confuseTurns > 0 && Math.random() < confuseChance) {
+      // 自傷ダメージは敵の基本攻撃力の50%に固定（大技の倍率を乗せない）
+      const selfDmg = Math.max(10, Math.floor(enemy.atk * 0.5));
       enemy.currentHp -= selfDmg;
-      setLog(enemy.name + "は混乱している！ 誤って自身に " + selfDmg + " のダメージ！");
+
+      // 自傷しても50%の確率でそのまま行動を続行する（完全ハメ防止）
+      if (Math.random() < 0.5) {
+        setLog(enemy.name + "は混乱で自身に " + selfDmg + " のダメージ！ しかし体勢を立て直した！");
+        updateBattleUI();
+        // return せずそのまま下の攻撃処理へ進む
+      } else {
+        setLog(enemy.name + "は混乱している！ 誤って自身に " + selfDmg + " のダメージを受け動けない！");
+        updateBattleUI();
+        setTimeout(processNextEnemy, 850);
+        return;
+      }
+    }
+
+    // 3-A. 溜め行動（警告メッセージを表示）
+    if (action.type === "charge") {
+      enemy.isCharging = true;
+      const warnText = action.warn || "⚠️ 軽減を付与してダメージを防ごう！";
+      setLog(enemy.name + "は「" + action.name + "」で膨大な魔力を溜めている！ " + warnText);
       updateBattleUI();
-      setTimeout(processNextEnemy, 850);
+      setTimeout(processNextEnemy, 1200);
       return;
     }
 
+    // 3-B. 軽減反射ギミック付き全体大ダメージ攻撃
+    if (action.type === "all_reflectable") {
+      // 溜めができていない場合は不発になる
+      if (!enemy.isCharging) {
+        setLog(enemy.name + "は「" + action.name + "」を放とうとしたが、魔力が溜まっておらず不発に終わった！");
+        updateBattleUI();
+        setTimeout(processNextEnemy, 1200);
+        return;
+      }
+
+      enemy.isCharging = false;
+      let msgs = [enemy.name + "の「" + action.name + "」！"];
+      let totalReflectDmg = 0;
+
+      battle.units.forEach(u => {
+        if (u.currentHp <= 0) return;
+        const hasReduction = u.buffs.shieldOnce || u.buffs.dmgCutSelf > 0 || u.buffs.dmgCutAll > 0;
+
+        if (hasReduction) {
+          if (u.buffs.shieldOnce) u.buffs.shieldOnce = false;
+          const reflectDmg = Math.floor(rawDmg * 1.2);
+          totalReflectDmg += reflectDmg;
+          msgs.push(u.name + "は軽減バリアでダメージを無効化し、" + reflectDmg + "ダメージを反射！");
+        } else {
+          msgs.push(applyDamageToUnit(u, rawDmg, "", enemy));
+        }
+      });
+
+      if (totalReflectDmg > 0) {
+        enemy.currentHp -= totalReflectDmg;
+      }
+
+      setLog(msgs.join(" "));
+      updateBattleUI();
+      setTimeout(processNextEnemy, 1200);
+      return;
+    }
+
+    // 3-C. 通常の全体・単体攻撃
+    enemy.isCharging = false;
     if (action.type === "all") {
       let msgs = [enemy.name + "の「" + action.name + "」！"];
       battle.units.forEach(u => {
@@ -752,14 +846,13 @@ function enemyTurn() {
         target = mana;
         isCovering = true;
 
-        // 実績「ぬりかべだ！！！」：不可視状態のマナ(c004)が仲間を庇う
         if (mana.id === "c004" && mana.buffs.invisible > 0) {
           state.stats.nurikabe = true;
           saveGame();
         }
       }
 
-      const res = applyDamageToUnit(target, rawDmg, `${enemy.name}の「${action.name}」！ ${coverMsg}`, enemy, isCovering);
+      const res = applyDamageToUnit(target, rawDmg, enemy.name + "の「" + action.name + "」！ " + coverMsg, enemy, isCovering);
       setLog(res);
     }
 
@@ -775,7 +868,8 @@ function endEnemyTurnCleanup() {
     if (e.blindTurns > 0) e.blindTurns--;
     if (e.confuseTurns > 0) e.confuseTurns--;
     if (e.charmTurns > 0) e.charmTurns--;
-    e.nextAction = pickNextEnemyAction(e);
+    e.actionStep = (e.actionStep || 0) + 1;
+    e.nextAction = pickNextEnemyAction(e, e.actionStep);
   });
 
   battle.units.forEach(u => {

@@ -111,13 +111,13 @@ const CHARACTERS = [
     image: "images/mana.png",
     isGacha: true,
     hp: 170,
-    mp: 55,
+    mp: 70, // 55 → 70 に少し増量
     atk: 18,
     crit: 10,
-    normal: { name: "盾", type: "shield_guard", power: 0, desc: "攻撃せず、次に受けるダメージを50%軽減" },
+    normal: { name: "盾", type: "shield_guard", power: 0, desc: "攻撃せず、次の被ダメージを50%軽減（MP+12）" },
     skill1: {
       name: "かわいいバリア",
-      mpCost: 18,
+      mpCost: 12, // 18 → 12 に軽減
       target: "self",
       effect: "dmg_cut_self",
       turns: 5,
@@ -125,7 +125,7 @@ const CHARACTERS = [
     },
     skill2: {
       name: "かわいいお城",
-      mpCost: 30,
+      mpCost: 20, // 30 → 20 に軽減
       target: "all_allies",
       effect: "dmg_cut_all",
       turns: 5,
@@ -237,6 +237,7 @@ const STAGES = [
   {
     id: 4,
     name: "第4話：迷いの森の幻影トリオ",
+    recommended: "❤️イナバ",
     reward: 300,
     enemies: [
       {
@@ -270,8 +271,30 @@ const STAGES = [
         ]
       }
     ]
+  },
+   {
+    id: 5,
+    name: "第5話：鏡界の守護者",
+    recommended: "🤍マナ",
+    reward: 500,
+    enemies: [
+      {
+        name: "鏡の魔女・ミラーリア",
+        emoji: "🪞",
+        hp: 2800,           // 1100 → 2800 に大幅アップ
+        atk: 60,            // 少しだけ攻撃力も強化
+        immuneCharm: true,  // 幻惑無効
+        dmgCut: 0.5,        // 常時ダメージカット50%（通常攻撃が半減）
+        confuseResist: true,// 混乱耐性（自傷確率が50%→20%に低下）
+        pattern: [
+          { name: "ミラーエッジ", type: "single", mult: 1.0 },
+          { name: "魔力充填（溜め）", type: "charge", mult: 0, warn: "⚠️ 軽減を付与してダメージを防ごう！" },
+          { name: "終焉のカタストロフィ", type: "all_reflectable", mult: 2.8 }
+        ]
+      }
+    ]
   }
-];
+ ];
 
 // ==========================================
 // 育成アイテム定義（残留魔力）
