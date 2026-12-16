@@ -588,7 +588,10 @@ function calcDamage(attacker, power, targetEnemy) {
     dmg = Math.floor(dmg * 1.3);
   }
 
-  // 敵のダメージカット適用（反射ダメージには影響しない）
+  const isCrit = Math.random() * 100 < attacker.battleCrit;
+  if (isCrit) dmg = Math.floor(dmg * 1.5);
+
+  // 敵のダメージカット適用
   if (targetEnemy && targetEnemy.dmgCut > 0) {
     dmg = Math.floor(dmg * (1 - targetEnemy.dmgCut));
   }
@@ -887,10 +890,6 @@ function enemyTurn() {
 
   let enemyIdx = 0;
 
-    const action = enemy.nextAction;
-    let rawDmg = Math.floor(enemy.atk * action.mult);
-    if (enemy.atkDownTurns > 0) rawDmg = Math.floor(rawDmg * 0.7);
-
   function processNextEnemy() {
     // 全ての敵が行動し終えたら終了判定へ
     if (enemyIdx >= aliveEnemies.length) {
@@ -933,7 +932,8 @@ function enemyTurn() {
       : "";
 
     const action = enemy.nextAction;
-    const rawDmg = Math.floor(enemy.atk * action.mult);
+    let rawDmg = Math.floor(enemy.atk * action.mult);
+    if (enemy.atkDownTurns > 0) rawDmg = Math.floor(rawDmg * 0.7);
 
     // 1. 幻惑状態（敵が幻惑状態の敵を攻撃する）
     const charmedTarget = battle.enemies.find(e => e.currentHp > 0 && e.charmTurns > 0);
