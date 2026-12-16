@@ -577,3 +577,99 @@ button:disabled {
   border-radius: 8px;
 }
 
+.toast-container {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 90%;
+  max-width: 390px;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.achieve-toast {
+  background: linear-gradient(135deg, #fffbeb, #fef3c7);
+  border: 2px solid #f59e0b;
+  border-radius: 12px;
+  padding: 10px 14px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25);
+  color: #78350f;
+  font-size: 12px;
+  animation: toastSlideIn 0.3s ease-out;
+}
+
+.achieve-toast-title {
+  font-weight: bold;
+  font-size: 13px;
+  color: #b45309;
+  margin-bottom: 2px;
+}
+
+@keyframes toastSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.quest-banner-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.quest-banner {
+  border-radius: 14px;
+  padding: 14px 16px;
+  color: white;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  transition: transform 0.1s;
+  border: 2px solid rgba(255, 255, 255, 0.6);
+}
+
+.quest-banner:active {
+  transform: scale(0.98);
+}
+
+.quest-banner.event {
+  background: linear-gradient(135deg, #ef4444, #f59e0b);
+}
+
+.quest-banner.story {
+  background: linear-gradient(135deg, #ec4899, #8b5cf6);
+}
+
+.quest-banner.train {
+  background: linear-gradient(135deg, #10b981, #0284c7);
+}
+
+.banner-badge {
+  display: inline-block;
+  background: rgba(0, 0, 0, 0.25);
+  font-size: 9px;
+  font-weight: bold;
+  padding: 2px 8px;
+  border-radius: 8px;
+  margin-bottom: 4px;
+}
+
+.banner-title {
+  font-size: 16px;
+  font-weight: bold;
+}
+
+.banner-sub {
+  font-size: 11px;
+  opacity: 0.95;
+  margin-top: 2px;
+}
+

@@ -12,8 +12,10 @@
 </head>
 <body>
   <div id="app">
+    <div id="toast-container" class="toast-container"></div>
     <header>
       <div class="title">✨ 魔法少女ミラクル☆メモリア</div>
+
       <div class="currency">💎 <span id="gem-count">300</span></div>
     </header>
 
@@ -39,14 +41,42 @@
 
     </section>
 
-    <!-- ステージ選択画面 -->
+    <!-- 2. ステージ選択画面 -->
     <section id="screen-stage" class="screen">
-      <h2>ストーリークエスト</h2>
-      <div id="stage-list" class="list-container"></div>
-      <h2 style="margin-top:8px;">育成ダンジョン（残留魔力ドロップ）</h2>
-      <div id="skip-ticket-bar" class="ticket-bar">🎫 スキップチケット所持数：0枚</div>
-      <div id="train-dungeon-list" class="list-container"></div>
-      <button class="btn-back" onclick="showScreen('screen-home')">もどる</button>
+      <h2>クエスト選択</h2>
+
+      <!-- カテゴリ選択バナー（イベント・ストーリー・育成） -->
+      <div id="quest-banners" class="quest-banner-list">
+        <div class="quest-banner event" onclick="openQuestCategory('event')">
+          <div class="banner-badge">LIMITED EVENT</div>
+          <div class="banner-title">🎄 期間限定イベント</div>
+          <div class="banner-sub">特別なボスに挑戦して魔導石をゲット！</div>
+        </div>
+
+        <div class="quest-banner story" onclick="openQuestCategory('story')">
+          <div class="banner-badge">MAIN STORY</div>
+          <div class="banner-title">📖 ストーリークエスト</div>
+          <div class="banner-sub">第1話〜第5話の物語を進めよう</div>
+        </div>
+
+        <div class="quest-banner train" onclick="openQuestCategory('train')">
+          <div class="banner-badge">TRAINING</div>
+          <div class="banner-title">✨ 育成ダンジョン</div>
+          <div class="banner-sub">残留魔力（経験値アイテム）を獲得</div>
+        </div>
+      </div>
+
+      <!-- バナータップ後に開くステージ一覧エリア -->
+      <div id="quest-detail-area" style="display:none;">
+        <h3 id="quest-category-title" style="color:#8a3ffc; margin-bottom:6px;"></h3>
+        <div id="skip-ticket-bar" class="ticket-bar" style="display:none; margin-bottom:8px;">🎫 スキップチケット所持数：0枚</div>
+        <div id="stage-list" class="list-container" style="display:none;"></div>
+        <div id="train-dungeon-list" class="list-container" style="display:none;"></div>
+        <div id="event-stage-list" class="list-container" style="display:none;"></div>
+        <button class="btn-sub" style="width:100%; margin-top:10px; padding:10px;" onclick="closeQuestCategory()">▲ カテゴリ選択にもどる</button>
+      </div>
+
+      <button class="btn-back" onclick="showScreen('screen-home')">ホームへもどる</button>
     </section>
 
     <!-- バトル画面 -->
@@ -124,17 +154,23 @@
       </div>
     </section>
 
-    <!-- 交換所画面 -->
+    <!-- 7. 交換所画面 -->
     <section id="screen-shop" class="screen">
-      <h2>魔法少女・アイテム交換所</h2>
+      <h2>交換所</h2>
+
       <div class="shop-point-bar">
-        🎫 所持ポイント：<span id="shop-point-count">0</span> P<br>
-        <small>※覚醒MAX（5段階）以降の同キャラ獲得で +10P 変換</small>
+        🎫 所持ポイント：<span id="shop-point-count">0</span> P　／　
+        ✨ 魔法の断片：<span id="shop-fragment-count">0</span> 個<br>
+        <small>※ポイントはガチャ余剰変換、魔法の断片はダメージチャレンジで獲得</small>
       </div>
-      <h3>育成アイテム交換</h3>
-      <div id="shop-item-list" class="list-container"></div>
-      <h3 style="margin-top:6px;">キャラクター交換（一律 500P）</h3>
+
+      <h3>🎫 ポイント交換（キャラ・スキップチケット）</h3>
+      <div id="shop-point-list" class="list-container"></div>
       <div id="shop-chara-list" class="list-container"></div>
+
+      <h3 style="margin-top:8px; color:#db2777;">✨ 魔法の断片交換（育成素材・魔導石）</h3>
+      <div id="shop-fragment-list" class="list-container"></div>
+
       <button class="btn-back" onclick="showScreen('screen-home')">もどる</button>
     </section>
 

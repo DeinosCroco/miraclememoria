@@ -179,6 +179,42 @@ const CHARACTERS = [
       type: "charm_killer",
       desc: "幻惑状態の敵に攻撃が必ず当たり、ダメージ+50%"
     }
+  },
+  {
+    id: "c006",
+    name: "ゆき",
+    rarity: "SSR",
+    emoji: "🩵",
+    image: "images/yuki.png",
+    isGacha: false,
+    fragmentOnly: true,
+    hp: 125,
+    mp: 65,
+    atk: 26,
+    crit: 15,
+    normal: { name: "魔法", type: "attack", power: 1.4, desc: "高倍率の魔法攻撃（MP+5）" },
+    skill1: {
+      name: "奪う",
+      mpCost: 20,
+      target: "enemy",
+      effect: "steal_stat",
+      power: 1.1,
+      turns: 3,
+      desc: "敵に攻撃し、敵の攻撃ダウン→ゆき攻撃UP、または敵被ダメUP→ゆき軽減(3T)を奪う"
+    },
+    skill2: {
+      name: "押し付ける",
+      mpCost: 20,
+      target: "ally",
+      effect: "push_stat",
+      turns: 3,
+      desc: "自身の攻撃or防御を下げる代わりに、味方1人に攻撃UP(+40%)or軽減(3T)を付与"
+    },
+    ability: {
+      name: "うろうろする",
+      type: "yuki_passive",
+      desc: "攻撃力+50%。50%の確率でうろうろして行動しない"
+    }
   }
 ];
 
@@ -378,7 +414,56 @@ const ACHIEVEMENTS = [
   { id: "ach_no_hit", title: "当たらなければどうということはない", desc: "庇ったマナが攻撃を回避する", reward: 200, secret: true, check: (s) => !!s.stats.coverEvade },
   { id: "ach_nikuman2", title: "オカワリ！", desc: "メイリンが1バトル中に2回以上肉まんを使う", reward: 200, secret: true, check: (s) => !!s.stats.nikuman2 },
   { id: "ach_shy_momoko", title: "はずかしいよお🫣", desc: "ももこが自分自身に認識阻害を使用する", reward: 200, secret: true, check: (s) => !!s.stats.shyMomoko },
-  { id: "ach_cute_mana", title: "可愛くなれたよね？", desc: "マナでミラーリアの攻撃を反射する", reward: 300, secret: true, hideTitle: true, check: (s) => !!s.stats.cuteMana }
-
+  { id: "ach_cute_mana", title: "ねえ、可愛いでしょ？", desc: "マナでミラーリアの攻撃を反射する", reward: 300, secret: true, hideTitle: true, check: (s) => !!s.stats.cuteMana },
+  { id: "ach_stage5_nomana", title: "逆張り編成", desc: "第5話をマナを編成せずにクリアする", reward: 1000, check: (s) => !!s.stats.stage5NoMana }, // ← カンマ「,」確認
+  { id: "ach_yuki_join", title: "よろしくね", desc: "魔法の断片交換所で「ゆき」を仲間にする", reward: 300, secret: true, hideTitle: true, check: (s) => s.ownedIds.includes("c006") }, // ← カンマ「,」確認
+  { id: "ach_yuki_urouro", title: "うろうろ", desc: "ゆきが一度も行動せず、うろうろするだけで戦闘に勝利する", reward: 300, secret: true, check: (s) => !!s.stats.yukiUrouroWin }
 ];
 
+// ==========================================
+// イベントステージ定義
+// ==========================================
+const EVENT_STAGES = [
+  {
+    id: "ev_01",
+    name: "【開催中】聖夜のプレゼント防衛戦",
+    recommended: "🩷メイリン / ❤️イナバ",
+    reward: 300,
+    enemies: [
+      {
+        name: "暴走サンタゴーレム",
+        emoji: "🎅",
+        hp: 1500,
+        atk: 45,
+        actions: [
+          { name: "プレゼントボム", type: "single", mult: 1.2 },
+          { name: "ホーリーブリザード", type: "all", mult: 0.8 }
+        ]
+      }
+    ]
+  },
+  {
+    id: "ev_dmg_hoshino",
+    name: "【ダメージチャレンジ】星野セイ",
+    recommended: "全員の総力戦（20ターン制限）",
+    isDamageChallenge: true,
+    maxTurns: 20,
+    enemies: [
+      {
+        name: "星野セイ",
+        emoji: "🌌",
+        image: "images/hoshino_sei.png",
+        hp: 9999999,
+        atk: 45,
+        immuneCharm: true, // ダメージチャレンジのため同士討ち無効
+        pattern: [
+          { name: "近接戦闘(杖)", type: "single", mult: 1.1 },
+          { name: "射撃(グロック17)", type: "single", mult: 1.5 },
+          { name: "触手", type: "all", mult: 0.8 },
+          { name: "呪文《炎の精の招来》", type: "all_mp_drain", mult: 0.75, mpDrain: 5, drainChance: 0.3 },
+          { name: "呪文《ビヤーキーの招来》", type: "single_summon", mult: 1.0, summonTurns: 3 }
+        ]
+      }
+    ]
+  }
+];

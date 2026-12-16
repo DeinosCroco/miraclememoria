@@ -3,6 +3,7 @@ const INITIAL_CHARA_IDS = ["c001", "c002", "c003", "c004"];
 let state = {
   gems: 300,
   points: 0,
+  magicFragments: 0,
   ownedIds: [...INITIAL_CHARA_IDS],
   partyIds: [...INITIAL_CHARA_IDS],
   clearedStage: 0
@@ -12,6 +13,7 @@ let battle = null;
 let pendingAction = null;
 
 function saveGame() {
+  checkNewAchievements();
   localStorage.setItem("miramemo_save_v2", JSON.stringify(state));
 }
 
@@ -53,6 +55,10 @@ function loadGame() {
   if (!state.stats) state.stats = { gachaCount: 0, duetCount: 0 };
   if (!state.clearedTrainDungeons) state.clearedTrainDungeons = [];
   if (state.skipTickets === undefined) state.skipTickets = 5;
+  if (!state.notifiedAchievements) {
+    state.notifiedAchievements = ACHIEVEMENTS.filter(a => a.check(state)).map(a => a.id);
+  if (state.magicFragments === undefined) state.magicFragments = 0;
+  }
 
   INITIAL_CHARA_IDS.forEach(id => {
     if (!state.ownedIds.includes(id)) {
@@ -147,11 +153,16 @@ function toggleParty(id) {
   saveGame();
   renderPartyEdit();
 }
+
 function renderStages() {
+  // 画面を開いた直後はバナー一覧を表示する
+  closeQuestCategory();
+
+  // 1. ストーリークエスト描画
   const list = document.getElementById("stage-list");
   list.innerHTML = STAGES.map(st => {
     const unlocked = st.id <= state.clearedStage + 1;
-    const btnAttr = unlocked ? `onclick="startBattle(${st.id}, false)"` : "disabled";
+    const btnAttr = unlocked ? `onclick="startBattle(${st.id})"` : "disabled";
     const btnText = unlocked ? "出撃" : "未解放";
     const enemyNames = st.enemies.map(e => e.name).join("・");
     const recHtml = st.recommended
@@ -167,6 +178,7 @@ function renderStages() {
     </div>`;
   }).join("");
 
+  // 2. 育成ダンジョン描画
   const ticketBar = document.getElementById("skip-ticket-bar");
   if (ticketBar) {
     ticketBar.textContent = "🎫 スキップチケット所持数：" + (state.skipTickets || 0) + "枚（交換所で入手可能）";
@@ -200,6 +212,68 @@ function renderStages() {
       </div>`;
     }).join("");
   }
+
+  // 3. イベントステージ描画
+  const eventList = document.getElementById("event-stage-list");
+  if (eventList && typeof EVENT_STAGES !== "undefined") {
+    eventList.innerHTML = EVENT_STAGES.map(ev => {
+      const enemyNames = ev.enemies.map(e => e.name).join("・");
+      const recHtml = ev.recommended
+        ? `<div style="font-size:11px; color:#d97706; font-weight:bold; margin-top:2px;">✨ 推奨キャラ：${ev.recommended}</div>`
+        : "";
+      const rewardText = ev.isDamageChallenge
+        ? "報酬: ダメージ量に応じた「魔法の断片」 / 20T制限"
+        : `敵: ${enemyNames} / 報酬: 💎${ev.reward}`;
+
+      return `<div class="stage-item" style="border-color:#f59e0b;">
+        <div>
+          <strong>${ev.name}</strong>${recHtml}
+          <small>${rewardText}</small>
+        </div>
+        <button class="btn-main" style="padding:8px 14px; font-size:13px;" onclick="startEventBattle('${ev.id}')">挑戦</button>
+      </div>`;
+    }).join("");
+  }
+}
+
+function openQuestCategory(category) {
+  document.getElementById("quest-banners").style.display = "none";
+  document.getElementById("quest-detail-area").style.display = "block";
+
+  document.getElementById("stage-list").style.display = "none";
+  document.getElementById("train-dungeon-list").style.display = "none";
+  document.getElementById("event-stage-list").style.display = "none";
+  document.getElementById("skip-ticket-bar").style.display = "none";
+
+  const titleEl = document.getElementById("quest-category-title");
+  if (category === "event") {
+    titleEl.textContent = "🎄 期間限定イベント";
+    document.getElementById("event-stage-list").style.display = "flex";
+  } else if (category === "story") {
+    titleEl.textContent = "📖 ストーリークエスト";
+    document.getElementById("stage-list").style.display = "flex";
+  } else if (category === "train") {
+    titleEl.textContent = "✨ 育成ダンジョン";
+    document.getElementById("skip-ticket-bar").style.display = "block";
+    document.getElementById("train-dungeon-list").style.display = "flex";
+  }
+}
+
+function closeQuestCategory() {
+  const banners = document.getElementById("quest-banners");
+  const detail = document.getElementById("quest-detail-area");
+  if (banners) banners.style.display = "flex";
+  if (detail) detail.style.display = "none";
+}
+
+function startEventBattle(eventId) {
+  const ev = EVENT_STAGES.find(e => e.id === eventId);
+  if (!ev) return;
+  const tempStage = {
+    ...ev,
+    isEventStage: true
+  };
+  startBattleWithStageObj(tempStage);
 }
 
 function startTrainBattle(trainId) {
@@ -231,6 +305,8 @@ function startBattle(stageId) {
 function startBattleWithStageObj(st) {
   battle = {
     stage: st,
+    turnCount: 1,
+    totalDamageDealt: 0,
     enemies: st.enemies.map((e, idx) => ({
       ...e,
       uid: idx,
@@ -239,11 +315,14 @@ function startBattleWithStageObj(st) {
       blindTurns: 0,
       confuseTurns: 0,
       charmTurns: 0,
+      summonTurns: 0,
+      atkDownTurns: 0,   // 敵の攻撃ダウン残りT
+      vulnTurns: 0,      // 敵の被ダメージUP残りT
       actionStep: 0,
       isCharging: false,
       nextAction: pickNextEnemyAction(e, 0)
     })),
-       units: state.partyIds.map(id => {
+    units: state.partyIds.map(id => {
       const c = getChara(id);
       const stStats = getCharStats(c);
       let atk = stStats.atk;
@@ -251,6 +330,9 @@ function startBattleWithStageObj(st) {
       if (c.ability.type === "meirin_passive") {
         atk = Math.floor(atk * 1.25);
         crit = Math.max(0, crit - 10);
+      }
+      if (c.ability.type === "yuki_passive") {
+        atk = Math.floor(atk * 1.5);
       }
       return {
         ...c,
@@ -275,9 +357,13 @@ function startBattleWithStageObj(st) {
           taunt: 0,
           shieldOnce: false,
           dmgCutSelf: 0,
-          dmgCutAll: 0
+          dmgCutAll: 0,
+          atkUp: 0,      // 攻撃UP(+30%〜+40%)
+          atkDown: 0,    // 攻撃DOWN(-25%)
+          defDown: 0     // 防御DOWN(被ダメ+25%)
         },
-        sleepTurns: 0
+        sleepTurns: 0,
+        actedCount: 0
       };
     }),
     turnIndex: -1,
@@ -299,35 +385,50 @@ function updateBattleUI() {
   const enemyListEl = document.getElementById("enemy-list");
   enemyListEl.innerHTML = battle.enemies.map(e => {
     const dead = e.currentHp <= 0 ? "dead" : "";
-    const pct = Math.max(0, (e.currentHp / e.maxHp) * 100);
+    const pct = battle.stage.isDamageChallenge ? 100 : Math.max(0, (e.currentHp / e.maxHp) * 100);
+    const enemyVisual = e.image
+      ? `<img src="${e.image}" alt="${e.name}" class="chara-img" style="width:48px; height:48px;" onerror="this.outerHTML='<div class=\\'enemy-emoji\\'>${e.emoji}</div>'">`
+      : `<div class="enemy-emoji">${e.emoji}</div>`;
 
     let intentHtml = "";
     if (e.currentHp > 0 && e.nextAction) {
-      if (e.isCharging) {
+      if (battle.stage.isDamageChallenge && battle.turnCount >= battle.stage.maxTurns) {
+        intentHtml = `<div class="enemy-intent" style="background:#fee2e2; color:#b91c1c; border-color:#ef4444;">⚠️ 20T目：マインドブラスト</div>`;
+      } else if (e.isCharging) {
         intentHtml = `<div class="enemy-intent" style="background:#fee2e2; color:#b91c1c; border-color:#ef4444;">⚠️ 次ターン大技発動！軽減を貼ろう！</div>`;
       } else if (hasForesight) {
         const typeText = e.nextAction.type === "charge"
           ? "溜め"
-          : (e.nextAction.type === "all" || e.nextAction.type === "all_reflectable") ? "全体" : "単体";
+          : (e.nextAction.type.startsWith("all")) ? "全体" : "単体";
         intentHtml = `<div class="enemy-intent">🕰️ ${e.nextAction.name}(${typeText})</div>`;
       }
     }
 
     let eTags = [];
-    if (e.dmgCut > 0) eTags.push('<span class="tag buff">ダメカット' + Math.round(e.dmgCut * 100) + '%</span>');
-    if (e.immuneCharm) eTags.push('<span class="tag">幻惑無効</span>');
-    if (e.confuseResist) eTags.push('<span class="tag">混乱耐性</span>');
-    if (e.blindTurns > 0) eTags.push('<span class="tag debuff">認識不可(' + e.blindTurns + ')</span>');
-    if (e.confuseTurns > 0) eTags.push('<span class="tag debuff">混乱(' + e.confuseTurns + ')</span>');
-    if (e.charmTurns > 0) eTags.push('<span class="tag debuff">幻惑(' + e.charmTurns + ')</span>');
+    if (e.summonTurns > 0) eTags.push(`<span class="tag buff">ビヤーキー追撃(${e.summonTurns}T)</span>`);
+    if (e.dmgCut > 0) eTags.push(`<span class="tag buff">ダメカット${Math.round(e.dmgCut * 100)}%</span>`);
+    if (e.immuneCharm) eTags.push(`<span class="tag">幻惑無効</span>`);
+    if (e.confuseResist) eTags.push(`<span class="tag">混乱耐性</span>`);
+    if (e.blindTurns > 0) eTags.push(`<span class="tag debuff">認識不可(${e.blindTurns})</span>`);
+    if (e.confuseTurns > 0) eTags.push(`<span class="tag debuff">混乱(${e.confuseTurns})</span>`);
+    if (e.charmTurns > 0) eTags.push(`<span class="tag debuff">幻惑(${e.charmTurns})</span>`);
+    if (e.atkDownTurns > 0) eTags.push(`<span class="tag debuff">攻撃DOWN(${e.atkDownTurns})</span>`);
+    if (e.vulnTurns > 0) eTags.push(`<span class="tag debuff">被ダメUP(${e.vulnTurns})</span>`);
+
+    const hpAreaHtml = battle.stage.isDamageChallenge
+      ? `<div style="background:#fff0f7; border:1px solid #ff7eb3; border-radius:8px; padding:4px; margin-top:4px; font-weight:bold; color:#db2777;">
+           🔥 累計ダメージ：${battle.totalDamageDealt.toLocaleString()}<br>
+           <small style="color:#4a355c;">経過ターン：${battle.turnCount} / ${battle.stage.maxTurns}T</small>
+         </div>`
+      : `<div class="bar-bg"><div class="bar-fill enemy-fill" style="width:${pct}%"></div></div>
+         <div class="bar-text">${Math.max(0, e.currentHp)}/${e.maxHp}</div>`;
 
     return `<div class="enemy-card ${dead}">
       ${intentHtml}
       <div class="enemy-name">${e.name}</div>
       <div class="status-tags">${eTags.join("")}</div>
-      <div class="enemy-emoji">${e.emoji}</div>
-      <div class="bar-bg"><div class="bar-fill enemy-fill" style="width:${pct}%"></div></div>
-      <div class="bar-text">${Math.max(0, e.currentHp)}/${e.maxHp}</div>
+      ${enemyVisual}
+      ${hpAreaHtml}
     </div>`;
   }).join("");
 
@@ -351,6 +452,9 @@ function updateBattleUI() {
     if (u.buffs.taunt > 0) tags.push(`<span class="tag buff">注目</span>`);
     if (u.buffs.shieldOnce || u.buffs.dmgCutSelf > 0 || u.buffs.dmgCutAll > 0) {
       tags.push(`<span class="tag buff">軽減</span>`);
+    if (u.buffs.atkUp > 0) tags.push(`<span class="tag buff">攻撃UP(${u.buffs.atkUp})</span>`);
+    if (u.buffs.atkDown > 0) tags.push(`<span class="tag debuff">攻撃DOWN(${u.buffs.atkDown})</span>`);
+    if (u.buffs.defDown > 0) tags.push(`<span class="tag debuff">防御DOWN(${u.buffs.defDown})</span>`);
     }
 
     return `<div class="battle-unit ${active} ${dead}" onclick="openUnitDetail(${i})" style="cursor:pointer;">
@@ -469,6 +573,8 @@ function selectTarget(idx) {
 function calcDamage(attacker, power, targetEnemy) {
   let atk = attacker.battleAtk;
   if (attacker.buffs.doping > 0) atk = Math.floor(atk * 1.7);
+  if (attacker.buffs.atkUp > 0) atk = Math.floor(atk * 1.35);
+  if (attacker.buffs.atkDown > 0) atk = Math.floor(atk * 0.75);
 
   if (attacker.ability.type === "blind_killer" && targetEnemy && targetEnemy.blindTurns > 0) {
     atk = Math.floor(atk * 1.5);
@@ -478,8 +584,9 @@ function calcDamage(attacker, power, targetEnemy) {
   }
 
   let dmg = Math.floor(atk * power);
-  const isCrit = Math.random() * 100 < attacker.battleCrit;
-  if (isCrit) dmg = Math.floor(dmg * 1.5);
+  if (targetEnemy && targetEnemy.vulnTurns > 0) {
+    dmg = Math.floor(dmg * 1.3);
+  }
 
   // 敵のダメージカット適用（反射ダメージには影響しない）
   if (targetEnemy && targetEnemy.dmgCut > 0) {
@@ -491,6 +598,8 @@ function calcDamage(attacker, power, targetEnemy) {
 
 function executeAction(u, key, target) {
   battle.busy = true;
+  u.actedCount = (u.actedCount || 0) + 1;
+  const hpBefore = battle.enemies.reduce((sum, e) => sum + Math.max(0, e.currentHp), 0);
 
   if (key === "normal") {
     if (u.normal.type === "shield_guard") {
@@ -576,7 +685,44 @@ function executeAction(u, key, target) {
           setLog("💞魔法重奏《マギアハルモニア》「" + skill.name + "」！ " + target.name + "に幻惑と混乱(3T)を付与！");
         }
         break;
+      case "steal_stat": {
+        const res = calcDamage(u, skill.power, target);
+        target.currentHp -= res.dmg;
+        const critText = res.isCrit ? "（会心！）" : "";
+
+        if (Math.random() < 0.5) {
+          target.atkDownTurns = skill.turns;
+          u.buffs.atkUp = skill.turns;
+          setLog(`${u.name}の「${skill.name}」！ ${target.name}に ${res.dmg}ダメージ${critText}！ 敵の攻撃力を奪い、自身の攻撃力がUPした(3T)！`);
+        } else {
+          target.vulnTurns = skill.turns;
+          u.buffs.dmgCutSelf = skill.turns;
+          setLog(`${u.name}の「${skill.name}」！ ${target.name}に ${res.dmg}ダメージ${critText}！ 敵の守りを奪い、敵の被ダメUP＆自身に軽減を付与(3T)！`);
+        }
+        break;
+      }
+      case "push_stat": {
+        if (Math.random() < 0.5) {
+          u.buffs.atkDown = skill.turns;
+          target.buffs.atkUp = skill.turns;
+          setLog(`${u.name}の「${skill.name}」！ 自身の攻撃力が下がる代わりに、${target.name}の攻撃力が大幅UP(3T)！`);
+        } else {
+          u.buffs.defDown = skill.turns;
+          target.buffs.dmgCutAll = Math.max(target.buffs.dmgCutAll, 0);
+          target.buffs.dmgCutSelf = skill.turns;
+          setLog(`${u.name}の「${skill.name}」！ 自身の防御力が下がる代わりに、${target.name}に軽減バリアを付与(3T)！`);
+        }
+        break;
+      }
     }
+  }
+
+  // ダメージチャレンジの累計ダメージ加算＆HPリセット
+  if (battle.stage.isDamageChallenge) {
+    const hpAfter = battle.enemies.reduce((sum, e) => sum + Math.max(0, e.currentHp), 0);
+    const dealt = Math.max(0, hpBefore - hpAfter);
+    battle.totalDamageDealt += dealt;
+    battle.enemies.forEach(e => { e.currentHp = e.maxHp; });
   }
 
   updateBattleUI();
@@ -588,6 +734,12 @@ function executeAction(u, key, target) {
 function checkStageClear() {
   if (battle.enemies.every(e => e.currentHp <= 0)) {
     setTimeout(() => {
+      // 実績「うろうろ」：ゆき(c006)が編成されており、一度も行動(actedCount === 0)せずに勝利した
+      const yukiUnit = battle.units.find(u => u.id === "c006");
+      if (yukiUnit && (yukiUnit.actedCount || 0) === 0) {
+        state.stats.yukiUrouroWin = true;
+      }
+
       if (battle.stage.isTrainDungeon) {
         if (!state.clearedTrainDungeons.includes(battle.stage.id)) {
           state.clearedTrainDungeons.push(battle.stage.id);
@@ -612,7 +764,13 @@ function checkStageClear() {
 
       alert("ステージクリア！ 魔導石 💎" + battle.stage.reward + " を獲得！");
       state.gems += battle.stage.reward;
-      if (battle.stage.id > state.clearedStage) state.clearedStage = battle.stage.id;
+      if (!battle.stage.isEventStage && battle.stage.id > state.clearedStage) {
+        state.clearedStage = battle.stage.id;
+      }
+      // 第5話をマナ(c004)なしでクリアした際の実績判定
+      if (battle.stage.id === 5 && !battle.units.some(u => u.id === "c004")) {
+        state.stats.stage5NoMana = true;
+      }
 
       if (battle.stage.id === 3 && !state.ownedIds.includes("c005")) {
         state.ownedIds.push("c005");
@@ -664,9 +822,16 @@ function nextTurn() {
     return;
   }
 
-   if (u.ability.type === "meirin_passive" && u.buffs.doping <= 0 && Math.random() < 0.05) {
+  if (u.ability.type === "meirin_passive" && u.buffs.doping <= 0 && Math.random() < 0.05) {
     u.sleepTurns = 2;
     setLog(u.name + "は突然眠ってしまった！（睡眠状態）");
+    updateBattleUI();
+    setTimeout(nextTurn, 850);
+    return;
+  }
+
+  if (u.ability.type === "yuki_passive" && Math.random() < 0.5) {
+    setLog(u.name + "はうろうろしている…（このターンは行動しなかった）");
     updateBattleUI();
     setTimeout(nextTurn, 850);
     return;
@@ -703,6 +868,7 @@ function applyDamageToUnit(unit, rawDmg, logPrefix, attackerEnemy, isCovering = 
   }
 
   let dmg = rawDmg;
+  if (unit.buffs.defDown > 0) dmg = Math.floor(dmg * 1.25);
   if (unit.buffs.shieldOnce) {
     dmg = Math.floor(dmg * 0.5);
     unit.buffs.shieldOnce = false;
@@ -721,13 +887,21 @@ function enemyTurn() {
 
   let enemyIdx = 0;
 
+    const action = enemy.nextAction;
+    let rawDmg = Math.floor(enemy.atk * action.mult);
+    if (enemy.atkDownTurns > 0) rawDmg = Math.floor(rawDmg * 0.7);
+
   function processNextEnemy() {
     // 全ての敵が行動し終えたら終了判定へ
     if (enemyIdx >= aliveEnemies.length) {
       if (battle.units.every(u => u.currentHp <= 0)) {
         setTimeout(() => {
-          alert("全滅してしまった……パーティを見直して再挑戦しよう！");
-          showScreen("screen-home");
+          if (battle.stage.isDamageChallenge) {
+            finishDamageChallenge(true);
+          } else {
+            alert("全滅してしまった……パーティを見直して再挑戦しよう！");
+            showScreen("screen-home");
+          }
         }, 800);
         return;
       }
@@ -742,6 +916,21 @@ function enemyTurn() {
       processNextEnemy();
       return;
     }
+
+    // 0. ダメージチャレンジ20ターン目：マインドブラスト強制終了
+    if (battle.stage.isDamageChallenge && battle.turnCount >= battle.stage.maxTurns) {
+      setLog(`${enemy.name}の「マインドブラスト」！！ 精神が限界を迎え、バトルが終了した！`);
+      updateBattleUI();
+      setTimeout(() => {
+        finishDamageChallenge();
+      }, 1500);
+      return;
+    }
+
+    // 5ターンごとの予兆メッセージ（5T, 10T, 15T）
+    const chargeHint = (battle.stage.isDamageChallenge && battle.turnCount % 5 === 0)
+      ? " 【⚠️ 星野は魔力を溜めている…】"
+      : "";
 
     const action = enemy.nextAction;
     const rawDmg = Math.floor(enemy.atk * action.mult);
@@ -759,15 +948,17 @@ function enemyTurn() {
     // 2. 混乱状態（通常30%、耐性あり10%で発動）
     const confuseChance = enemy.confuseResist ? 0.10 : 0.30;
     if (enemy.confuseTurns > 0 && Math.random() < confuseChance) {
-      // 自傷ダメージは敵の基本攻撃力の50%に固定（大技の倍率を乗せない）
       const selfDmg = Math.max(10, Math.floor(enemy.atk * 0.5));
       enemy.currentHp -= selfDmg;
 
-      // 自傷しても50%の確率でそのまま行動を続行する（完全ハメ防止）
+      if (battle.stage.isDamageChallenge) {
+        battle.totalDamageDealt += selfDmg;
+        enemy.currentHp = enemy.maxHp;
+      }
+
       if (Math.random() < 0.5) {
         setLog(enemy.name + "は混乱で自身に " + selfDmg + " のダメージ！ しかし体勢を立て直した！");
         updateBattleUI();
-        // return せずそのまま下の攻撃処理へ進む
       } else {
         setLog(enemy.name + "は混乱している！ 誤って自身に " + selfDmg + " のダメージを受け動けない！");
         updateBattleUI();
@@ -830,17 +1021,25 @@ function enemyTurn() {
       return;
     }
 
-    // 3-C. 通常の全体・単体攻撃
+    // 3-C. 通常の全体・単体攻撃（星野セイのスキル含む）
     enemy.isCharging = false;
-    if (action.type === "all") {
-      let msgs = [enemy.name + "の「" + action.name + "」！"];
+
+    // 全体攻撃（触手 / 呪文《炎の精の招来》）
+    if (action.type === "all" || action.type === "all_mp_drain") {
+      let msgs = [`${enemy.name}の「${action.name}」！`];
       battle.units.forEach(u => {
         if (u.currentHp > 0) {
-          msgs.push(applyDamageToUnit(u, rawDmg, "", enemy));
+          let extra = "";
+          if (action.type === "all_mp_drain" && Math.random() < (action.drainChance || 0.3)) {
+            u.currentMp = Math.max(0, u.currentMp - (action.mpDrain || 5));
+            extra = `(MP-${action.mpDrain || 5})`;
+          }
+          msgs.push(applyDamageToUnit(u, rawDmg, "", enemy) + extra);
         }
       });
-      setLog(msgs.join(" "));
+      setLog(msgs.join(" ") + chargeHint);
     } else {
+      // 単体攻撃（近接戦闘(杖) / 射撃(グロック17) / 呪文《ビヤーキーの招来》）
       const currentAliveAllies = battle.units.filter(u => u.currentHp > 0);
       if (currentAliveAllies.length === 0) {
         processNextEnemy();
@@ -868,8 +1067,29 @@ function enemyTurn() {
         }
       }
 
-      const res = applyDamageToUnit(target, rawDmg, enemy.name + "の「" + action.name + "」！ " + coverMsg, enemy, isCovering);
-      setLog(res);
+      if (action.type === "single_summon") {
+        enemy.summonTurns = action.summonTurns || 3;
+        coverMsg += "空からビヤーキーが招来された(3T追撃)！ ";
+      }
+
+      const res = applyDamageToUnit(target, rawDmg, `${enemy.name}の「${action.name}」！ ${coverMsg}`, enemy, isCovering);
+      setLog(res + chargeHint);
+    }
+
+    // ビヤーキーの追撃処理（招来中なら敵行動の直後に追加攻撃）
+    if (enemy.summonTurns > 0) {
+      setTimeout(() => {
+        const aliveNow = battle.units.filter(u => u.currentHp > 0);
+        if (aliveNow.length > 0) {
+          const followTarget = aliveNow[Math.floor(Math.random() * aliveNow.length)];
+          const followDmg = Math.floor(enemy.atk * 0.6);
+          const followRes = applyDamageToUnit(followTarget, followDmg, "🦇 ビヤーキーの追撃！ ", enemy);
+          setLog(followRes);
+          updateBattleUI();
+        }
+        setTimeout(processNextEnemy, 850);
+      }, 850);
+      return;
     }
 
     updateBattleUI();
@@ -880,10 +1100,15 @@ function enemyTurn() {
 }
 
 function endEnemyTurnCleanup() {
+  battle.turnCount = (battle.turnCount || 1) + 1;
+
   battle.enemies.forEach(e => {
+    if (e.summonTurns > 0) e.summonTurns--;
     if (e.blindTurns > 0) e.blindTurns--;
     if (e.confuseTurns > 0) e.confuseTurns--;
     if (e.charmTurns > 0) e.charmTurns--;
+    if (e.atkDownTurns > 0) e.atkDownTurns--;
+    if (e.vulnTurns > 0) e.vulnTurns--;
     e.actionStep = (e.actionStep || 0) + 1;
     e.nextAction = pickNextEnemyAction(e, e.actionStep);
   });
@@ -897,6 +1122,9 @@ function endEnemyTurnCleanup() {
     if (u.buffs.taunt > 0) u.buffs.taunt--;
     if (u.buffs.dmgCutSelf > 0) u.buffs.dmgCutSelf--;
     if (u.buffs.dmgCutAll > 0) u.buffs.dmgCutAll--;
+    if (u.buffs.atkUp > 0) u.buffs.atkUp--;
+    if (u.buffs.atkDown > 0) u.buffs.atkDown--;
+    if (u.buffs.defDown > 0) u.buffs.defDown--;
   });
 
   battle.turnIndex = -1;
@@ -1029,6 +1257,7 @@ const SHOP_EXP_CATALOG = [
   { itemId: "exp_m", cost: 30 },
   { itemId: "exp_l", cost: 80 }
 ];
+
 const SHOP_CHARA_COST = 500;
 const SHOP_TICKET_PACKS = [
   { count: 1, cost: 10, label: "1枚 (10P)" },
@@ -1036,33 +1265,34 @@ const SHOP_TICKET_PACKS = [
   { count: 10, cost: 70, label: "10枚 (70P)" }
 ];
 
+const FRAGMENT_SHOP_CATALOG = [
+  { type: "chara", charId: "c006", name: "【限定】ゆき", emoji: "🩵", desc: "新規加入 / 覚醒素材+1", cost: 500 },
+  { type: "item", itemId: "exp_s", name: "残留魔力(小)", emoji: "🔹", desc: "経験値 +50", cost: 10 },
+  { type: "item", itemId: "exp_m", name: "残留魔力(中)", emoji: "🔷", desc: "経験値 +180", cost: 30 },
+  { type: "item", itemId: "exp_l", name: "残留魔力(大)", emoji: "💎", desc: "経験値 +500", cost: 80 },
+  { type: "gem", amount: 100, name: "魔導石 ×100", emoji: "💎", desc: "ガチャ1回分の魔導石", cost: 150 }
+];
+
 function renderShopScreen() {
-  document.getElementById("shop-point-count").textContent = state.points;
+  document.getElementById("shop-point-count").textContent = state.points || 0;
+  document.getElementById("shop-fragment-count").textContent = state.magicFragments || 0;
 
-  const itemList = document.getElementById("shop-item-list");
-  itemList.innerHTML = SHOP_EXP_CATALOG.map(entry => {
-    const item = EXP_ITEMS.find(i => i.id === entry.itemId);
-    const owned = state.items[item.id] || 0;
-    const disabled = state.points < entry.cost ? "disabled" : "";
-    return '<div class="shop-row">' +
-      '<div><strong>' + item.emoji + ' ' + item.name + '</strong>（' + item.desc + '）<br><small>所持数: ' + owned + '個</small></div>' +
-      '<button class="btn-exchange" ' + disabled + ' onclick="buyShopItem(\'' + item.id + '\', ' + entry.cost + ')">' + entry.cost + 'P で交換</button>' +
-    '</div>';
-  }).join("");
-
+  // 1. ポイント交換：スキップチケット
+  const pointList = document.getElementById("shop-point-list");
   const ticketBtnsHtml = SHOP_TICKET_PACKS.map(pack => {
-    const dis = state.points < pack.cost ? "disabled" : "";
+    const dis = (state.points || 0) < pack.cost ? "disabled" : "";
     return '<button class="btn-exchange pack" ' + dis + ' onclick="buySkipTicket(' + pack.count + ', ' + pack.cost + ')">' + pack.label + '</button>';
   }).join("");
 
-  itemList.innerHTML +=
+  pointList.innerHTML =
     '<div class="shop-row">' +
       '<div><strong>🎫 スキップチケット</strong>（まとめ買いでお得！）<br><small>所持数: ' + (state.skipTickets || 0) + '枚</small></div>' +
       '<div class="shop-pack-btns">' + ticketBtnsHtml + '</div>' +
     '</div>';
 
+  // 2. ポイント交換：キャラクター（500P・魔法の断片限定キャラは除外）
   const charaList = document.getElementById("shop-chara-list");
-  charaList.innerHTML = CHARACTERS.map(c => {
+  charaList.innerHTML = CHARACTERS.filter(c => !c.fragmentOnly).map(c => {
     const isOwned = state.ownedIds.includes(c.id);
     const p = isOwned ? ensureCharProgress(c.id) : { awaken: 0, dupes: 0 };
     const isMaxed = isOwned && (p.awaken + p.dupes >= 5);
@@ -1071,7 +1301,7 @@ function renderShopScreen() {
       : isMaxed
         ? "覚醒MAX（交換すると10P返還）"
         : "所持済（覚醒 " + p.awaken + "/5・素材 " + p.dupes + "）";
-    const disabled = state.points < SHOP_CHARA_COST || isMaxed ? "disabled" : "";
+    const disabled = (state.points || 0) < SHOP_CHARA_COST || isMaxed ? "disabled" : "";
 
     return '<div class="shop-row">' +
       '<div style="display:flex; align-items:center; gap:8px;">' +
@@ -1081,32 +1311,45 @@ function renderShopScreen() {
       '<button class="btn-exchange" ' + disabled + ' onclick="buyShopChara(\'' + c.id + '\')">' + SHOP_CHARA_COST + 'P で交換</button>' +
     '</div>';
   }).join("");
-}
 
-function buyShopItem(itemId, cost) {
-  if (state.points < cost) return;
-  const item = EXP_ITEMS.find(i => i.id === itemId);
-  if (!item) return;
+  // 3. 魔法の断片交換：限定キャラ・育成素材・魔導石
+  const fragList = document.getElementById("shop-fragment-list");
+  const currentFrags = state.magicFragments || 0;
+  fragList.innerHTML = FRAGMENT_SHOP_CATALOG.map((entry, idx) => {
+    let ownedText = "";
+    let isMaxed = false;
 
-  const ok = confirm(
-    `【交換確認】\n\n` +
-    `対象：${item.emoji} ${item.name} ×1個\n` +
-    `消費ポイント：${cost}P（残り：${state.points - cost}P）\n\n` +
-    `この内容で交換してよろしいですか？`
-  );
-  if (!ok) return;
+     if (entry.type === "chara") {
+      const isOwned = state.ownedIds.includes(entry.charId);
+      const p = isOwned ? ensureCharProgress(entry.charId) : { awaken: 0, dupes: 0 };
+      isMaxed = false; // 他キャラの汎用覚醒素材にも使えるため交換上限なし
+      ownedText = !isOwned
+        ? "未所持（新規加入）"
+        : `所持済（覚醒 ${p.awaken}/5・汎用素材としても使用可: ${p.dupes}個）`;
+    } else if (entry.type === "item") {
+      ownedText = "所持数: " + ((state.items && state.items[entry.itemId]) || 0) + "個";
+    } else if (entry.type === "gem") {
+      ownedText = "現在所持: 💎" + state.gems;
+    }
 
-  state.points -= cost;
-  state.items[itemId] = (state.items[itemId] || 0) + 1;
-  saveGame();
-  renderShopScreen();
+    const disabled = currentFrags < entry.cost || isMaxed ? "disabled" : "";
+    const iconHtml = entry.type === "chara" ? getCharaIcon(getChara(entry.charId), 36) : "";
+
+    return '<div class="shop-row" style="border-color:#fbcfe8;">' +
+      '<div style="display:flex; align-items:center; gap:8px;">' +
+        iconHtml +
+        '<div><strong>' + entry.emoji + ' ' + entry.name + '</strong>（' + entry.desc + '）<br><small>' + ownedText + '</small></div>' +
+      '</div>' +
+      '<button class="btn-exchange" style="background:linear-gradient(90deg, #ec4899, #f59e0b);" ' + disabled + ' onclick="buyFragmentItem(' + idx + ')">✨' + entry.cost + '個 で交換</button>' +
+    '</div>';
+  }).join("");
 }
 
 function buySkipTicket(count, cost) {
-  if (state.points < cost) return;
+  if ((state.points || 0) < cost) return;
 
   const ok = confirm(
-    `【交換確認】\n\n` +
+    `【ポイント交換確認】\n\n` +
     `対象：🎫 スキップチケット ×${count}枚\n` +
     `消費ポイント：${cost}P（残り：${state.points - cost}P）\n\n` +
     `この内容で交換してよろしいですか？`
@@ -1120,7 +1363,7 @@ function buySkipTicket(count, cost) {
 }
 
 function buyShopChara(charId) {
-  if (state.points < SHOP_CHARA_COST) return;
+  if ((state.points || 0) < SHOP_CHARA_COST) return;
   const c = getChara(charId);
   if (!c) return;
 
@@ -1153,6 +1396,53 @@ function buyShopChara(charId) {
   renderShopScreen();
 }
 
+function buyFragmentItem(index) {
+  const entry = FRAGMENT_SHOP_CATALOG[index];
+  if (!entry || (state.magicFragments || 0) < entry.cost) return;
+
+  if (entry.type === "chara") {
+    // すでに覚醒MAXでも汎用素材としてストックできるように上限ブロックを削除
+    const isOwned = state.ownedIds.includes(entry.charId);
+    if (isOwned) {
+      const p = ensureCharProgress(entry.charId);
+      if (p.awaken + p.dupes >= 5) return alert("すでに覚醒MAXです！");
+    }
+  }
+
+  const ok = confirm(
+    `【魔法の断片 交換確認】\n\n` +
+    `対象：${entry.emoji} ${entry.name}\n` +
+    `消費：✨魔法の断片 ${entry.cost}個（残り：${state.magicFragments - entry.cost}個）\n\n` +
+    `この内容で交換してよろしいですか？`
+  );
+  if (!ok) return;
+
+  state.magicFragments -= entry.cost;
+
+  if (entry.type === "chara") {
+    const c = getChara(entry.charId);
+    if (!state.ownedIds.includes(entry.charId)) {
+      state.ownedIds.push(entry.charId);
+      ensureCharProgress(entry.charId);
+    } else {
+      const p = ensureCharProgress(entry.charId);
+      p.dupes++;
+    }
+    saveGame();
+    alert("✨ 魔法の断片で限定キャラ「" + c.name + "」を獲得しました！");
+    renderShopScreen();
+    return;
+  } else if (entry.type === "item") {
+    state.items[entry.itemId] = (state.items[entry.itemId] || 0) + 1;
+  } else if (entry.type === "gem") {
+    state.gems += entry.amount;
+    document.getElementById("gem-count").textContent = state.gems;
+  }
+
+  saveGame();
+  renderShopScreen();
+}
+
 // ==========================================
 // 育成・覚醒画面の処理
 // ==========================================
@@ -1171,7 +1461,10 @@ function renderTrainScreen() {
     if (!c) return "";
     const st = getCharStats(c);
     const isMaxLv = st.lv >= st.maxLv;
-    const canAwaken = st.awaken < 5 && st.dupes > 0;
+    const yukiP = ensureCharProgress("c006");
+    const yukiDupes = id !== "c006" ? (yukiP.dupes || 0) : 0;
+    const totalAvailableDupes = st.dupes + yukiDupes;
+    const canAwaken = st.awaken < 5 && totalAvailableDupes > 0;
 
     const expBtns = EXP_ITEMS.map(item => {
       const count = (state.items && state.items[item.id]) || 0;
@@ -1182,9 +1475,12 @@ function renderTrainScreen() {
       '</button>';
     }).join("");
 
-    const awakenLabel = st.awaken >= 5
-      ? "覚醒MAX（上限Lv.100）"
-      : "✨ 覚醒する（上限+10 / 同キャラ所持: " + st.dupes + "）";
+    let awakenLabel = "覚醒MAX（上限Lv.100）";
+    if (st.awaken < 5) {
+      awakenLabel = id === "c006"
+        ? `✨ 覚醒する（上限+10 / ゆき素材: ${st.dupes}）`
+        : `✨ 覚醒する（上限+10 / 専用: ${st.dupes}・ゆき代用: ${yukiDupes}）`;
+    }
 
     const totalOwnedItems = EXP_ITEMS.reduce((sum, item) => sum + ((state.items && state.items[item.id]) || 0), 0);
     const canBulk = totalOwnedItems > 0 && !isMaxLv;
@@ -1350,12 +1646,34 @@ function bulkUseExpItems(charId) {
 }
 
 function awakenChara(charId) {
+  const c = getChara(charId);
   const p = ensureCharProgress(charId);
-  if (p.awaken >= 5 || p.dupes <= 0) return;
-  p.dupes--;
+  if (p.awaken >= 5) return;
+
+  const yukiP = ensureCharProgress("c006");
+  const hasOwnDupe = p.dupes > 0;
+  const hasYukiDupe = charId !== "c006" && yukiP.dupes > 0;
+
+  if (!hasOwnDupe && !hasYukiDupe) return;
+
+  if (hasOwnDupe) {
+    const ok = confirm(`【覚醒確認】\n\n「${c.name}」の覚醒素材を1個消費して、レベル上限を+10解放しますか？`);
+    if (!ok) return;
+    p.dupes--;
+  } else {
+    const ok = confirm(
+      `【汎用覚醒（ゆき素材使用）確認】\n\n` +
+      `「${c.name}」の専用素材がないため、\n` +
+      `🩵「ゆき」の覚醒素材を1個消費（残り: ${yukiP.dupes - 1}個）して覚醒します。\n\n` +
+      `よろしいですか？`
+    );
+    if (!ok) return;
+    yukiP.dupes--;
+  }
+
   p.awaken++;
   saveGame();
-  alert("覚醒成功！ レベル上限が +10 解放されました！");
+  alert(`✨ ${c.name} の覚醒成功！（現在 ${p.awaken}/5段階・上限Lv.${50 + p.awaken * 10}）`);
   renderTrainScreen();
 }
 
@@ -1486,7 +1804,63 @@ function skipTrainDungeon(trainId, times) {
     `${item.emoji} ${item.name} ×${gained} を獲得！（所持: ${state.items[item.id]}個）\n` +
     `残りチケット: ${state.skipTickets}枚`
   );
-  renderStages();
+  renderStages(); openQuestCategory('train');
+}
+
+function checkNewAchievements() {
+  if (typeof ACHIEVEMENTS === "undefined") return;
+  if (!state.notifiedAchievements) state.notifiedAchievements = [];
+
+  ACHIEVEMENTS.forEach(ach => {
+    if (!state.notifiedAchievements.includes(ach.id) && ach.check(state)) {
+      state.notifiedAchievements.push(ach.id);
+      showAchievementToast(ach);
+    }
+  });
+}
+
+function showAchievementToast(ach) {
+  const container = document.getElementById("toast-container");
+  if (!container) return;
+
+  const toast = document.createElement("div");
+  toast.className = "achieve-toast";
+  toast.innerHTML =
+    '<div class="achieve-toast-title">🏆 実績達成！「' + ach.title + '」</div>' +
+    '<div>' + ach.desc + '（報酬: 💎' + ach.reward + '）</div>';
+
+  container.appendChild(toast);
+
+  // 3.5秒後に自動で消去
+  setTimeout(() => {
+    toast.style.transition = "opacity 0.4s";
+    toast.style.opacity = "0";
+    setTimeout(() => toast.remove(), 400);
+  }, 3500);
+}
+
+function finishDamageChallenge(isWiped = false) {
+  const dmg = battle.totalDamageDealt || 0;
+  // 与えたダメージに応じた「魔法の断片」獲得量計算
+  let earnedFragments = 10 + Math.floor(dmg / 100) * 5;
+  if (dmg >= 5000) earnedFragments += 100;
+  else if (dmg >= 3000) earnedFragments += 50;
+  else if (dmg >= 1500) earnedFragments += 20;
+
+  state.magicFragments = (state.magicFragments || 0) + earnedFragments;
+  saveGame();
+
+  const headerText = isWiped
+    ? "🌌 パーティが全滅したためチャレンジ終了！ 🌌"
+    : "🌌 20ターン経過！ダメージチャレンジ終了！ 🌌";
+
+  alert(
+    `${headerText}\n\n` +
+    `🔥 累計ダメージ：${dmg.toLocaleString()}\n` +
+    `✨ 獲得「魔法の断片」：+${earnedFragments} 個\n` +
+    `（現在の所持数：${state.magicFragments} 個）`
+  );
+  showScreen("screen-stage");
 }
 
 loadGame();
