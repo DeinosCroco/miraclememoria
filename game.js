@@ -918,7 +918,7 @@ function enemyTurn() {
 
     // 0. ダメージチャレンジ20ターン目：マインドブラスト強制終了
     if (battle.stage.isDamageChallenge && battle.turnCount >= battle.stage.maxTurns) {
-      setLog(`${enemy.name}の「マインドブラスト」！！ 精神が限界を迎え、バトルが終了した！`);
+      setLog(`${enemy.name}の「マインドブラスト」！！ フィールドから弾き飛ばされ、バトルが終了した！`);
       updateBattleUI();
       setTimeout(() => {
         finishDamageChallenge();
