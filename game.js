@@ -442,22 +442,19 @@ function updateBattleUI() {
     const active = i === battle.turnIndex && u.currentHp > 0 ? "active-unit" : "";
     const dead = u.currentHp <= 0 ? "dead" : "";
 
-    let tags = [];
-    if (u.sleepTurns > 0) tags.push(`<span class="tag debuff">睡眠(${u.sleepTurns})</span>`);
-    if (u.buffs.absEvade > 0) tags.push(`<span class="tag buff">絶対回避</span>`);
-    if (u.buffs.absHit > 0) tags.push(`<span class="tag buff">絶対命中</span>`);
-    if (u.buffs.doping > 0) {
-      tags.push(`<span class="tag buff">攻撃UP</span>`);
-      tags.push(`<span class="tag buff">不眠</span>`);
-    }
-    if (u.buffs.invisible > 0) tags.push(`<span class="tag buff">不可視</span>`);
-    if (u.buffs.taunt > 0) tags.push(`<span class="tag buff">注目</span>`);
-    if (u.buffs.shieldOnce || u.buffs.dmgCutSelf > 0 || u.buffs.dmgCutAll > 0) {
-      tags.push(`<span class="tag buff">軽減</span>`);
-    if (u.buffs.atkUp > 0) tags.push(`<span class="tag buff">攻撃UP(${u.buffs.atkUp})</span>`);
-    if (u.buffs.atkDown > 0) tags.push(`<span class="tag debuff">攻撃DOWN(${u.buffs.atkDown})</span>`);
-    if (u.buffs.defDown > 0) tags.push(`<span class="tag debuff">防御DOWN(${u.buffs.defDown})</span>`);
-    }
+     let tags = [];
+    if (u.sleepTurns > 0) tags.push('<span class="tag debuff">睡眠(' + u.sleepTurns + ')</span>');
+    if (u.buffs.absEvade > 0) tags.push('<span class="tag buff">絶対回避(' + u.buffs.absEvade + ')</span>');
+    if (u.buffs.absHit > 0) tags.push('<span class="tag buff">絶対命中(' + u.buffs.absHit + ')</span>');
+    if (u.buffs.doping > 0) tags.push('<span class="tag buff">攻撃UP+不眠(' + u.buffs.doping + ')</span>');
+    if (u.buffs.atkUp > 0) tags.push('<span class="tag buff">攻撃UP(' + u.buffs.atkUp + ')</span>');
+    if (u.buffs.atkDown > 0) tags.push('<span class="tag debuff">攻撃DOWN(' + u.buffs.atkDown + ')</span>');
+    if (u.buffs.defDown > 0) tags.push('<span class="tag debuff">防御DOWN(' + u.buffs.defDown + ')</span>');
+    if (u.buffs.invisible > 0) tags.push('<span class="tag buff">不可視(' + u.buffs.invisible + ')</span>');
+    if (u.buffs.taunt > 0) tags.push('<span class="tag buff">注目(' + u.buffs.taunt + ')</span>');
+    if (u.buffs.shieldOnce) tags.push('<span class="tag buff">盾構え</span>');
+    if (u.buffs.dmgCutSelf > 0) tags.push('<span class="tag buff">ダメカット(' + u.buffs.dmgCutSelf + ')</span>');
+    if (u.buffs.dmgCutAll > 0) tags.push('<span class="tag buff">全体軽減(' + u.buffs.dmgCutAll + ')</span>');
 
     return `<div class="battle-unit ${active} ${dead}" onclick="openUnitDetail(${i})" style="cursor:pointer;">
       <div>${getCharaIcon(u, 44)}</div>
@@ -1758,17 +1755,17 @@ function openUnitDetail(index) {
 
   let currentAtk = u.battleAtk;
   if (u.buffs.doping > 0) currentAtk = Math.floor(currentAtk * 1.7);
+  if (u.buffs.atkUp > 0) currentAtk = Math.floor(currentAtk * 1.35);
+  if (u.buffs.atkDown > 0) currentAtk = Math.floor(currentAtk * 0.75);
 
   let activeEffects = [];
   if (u.sleepTurns > 0) activeEffects.push("睡眠(残" + u.sleepTurns + "T)");
   if (u.buffs.absEvade > 0) activeEffects.push("絶対回避(残" + u.buffs.absEvade + "T)");
   if (u.buffs.absHit > 0) activeEffects.push("絶対命中(残" + u.buffs.absHit + "T)");
   if (u.buffs.doping > 0) activeEffects.push("攻撃大幅UP＆不眠(残" + u.buffs.doping + "T)");
-  if (u.buffs.invisible > 0) activeEffects.push("不可視(残" + u.buffs.invisible + "T)");
-  if (u.buffs.taunt > 0) activeEffects.push("注目(残" + u.buffs.taunt + "T)");
-  if (u.buffs.shieldOnce) activeEffects.push("盾構え(次ダメージ軽減)");
-  if (u.buffs.dmgCutSelf > 0) activeEffects.push("ダメージカット(残" + u.buffs.dmgCutSelf + "T)");
-  if (u.buffs.dmgCutAll > 0) activeEffects.push("全体ダメージカット(残" + u.buffs.dmgCutAll + "T)");
+  if (u.buffs.atkUp > 0) activeEffects.push("攻撃UP(残" + u.buffs.atkUp + "T)"); // ← この1行を追加！
+  if (u.buffs.atkDown > 0) activeEffects.push("攻撃DOWN(残" + u.buffs.atkDown + "T)");
+  if (u.buffs.defDown > 0) activeEffects.push("防御DOWN(残" + u.buffs.defDown + "T)");
 
   const effectText = activeEffects.length > 0 ? activeEffects.join(" / ") : "なし";
   const duetHtml = u.duetSkill
