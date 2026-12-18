@@ -70,7 +70,8 @@ function loadGame() {
 
 function showScreen(screenId) {
   document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
-  document.getElementById(screenId).classList.add("active");
+  const target = document.getElementById(screenId);
+  if (target) target.classList.add("active");
   document.getElementById("gem-count").textContent = state.gems;
 
   if (screenId === "screen-home") renderHome();
@@ -363,7 +364,8 @@ function startBattleWithStageObj(st) {
           defDown: 0     // 防御DOWN(被ダメ+25%)
         },
         sleepTurns: 0,
-        actedCount: 0
+        actedCount: 0,
+        normalCount: 0
       };
     }),
     turnIndex: -1,
@@ -504,70 +506,91 @@ function updateBattleUI() {
 }
 
 function handleSkillClick(key) {
-  if (!battle || battle.busy) return;
+  if (battle.busy) return;
   const u = battle.units[battle.turnIndex];
   if (!u || u.currentHp <= 0) return;
 
-  const aliveEnemies = battle.enemies.filter(e => e.currentHp > 0);
-
   if (key === "normal") {
-    if (u.normal.type === "shield_guard" || aliveEnemies.length === 1) {
-      executeAction(u, "normal", aliveEnemies[0] || null);
+    const aliveEnemies = battle.enemies.filter(e => e.currentHp > 0);
+    if (u.normal.type === "shield_guard") {
+      executeAction(u, "normal", null);
+    } else if (aliveEnemies.length === 1) {
+      executeAction(u, "normal", aliveEnemies[0]);
     } else {
-      pendingAction = { unit: u, key: "normal", targetType: "enemy" };
-      showTargetSelector(u.normal.name, "enemy");
+      showTargetSelector(aliveEnemies, (targetEnemy) => {
+        executeAction(u, "normal", targetEnemy);
+      });
     }
     return;
   }
 
   const skill = u[key];
-  const usesLeft = u.usesLeft[key] !== undefined ? u.usesLeft[key] : 999;
-  const cdLeft = key === "duetSkill" ? u.duetCd : 0;
-  if (u.currentMp < skill.mpCost || usesLeft <= 0 || cdLeft > 0) return;
+  if (!skill) return;
+  if (u.currentMp < skill.mpCost) {
+    return alert("MPが足りません！");
+  }
+  if (u.usesLeft[key] !== undefined && u.usesLeft[key] <= 0) {
+    return alert("このスキルの使用回数が残っていません！");
+  }
 
-  if (skill.target === "ally") {
-    pendingAction = { unit: u, key: key, targetType: "ally" };
-    showTargetSelector(skill.name, "ally");
-  } else if ((skill.target === "enemy" || key === "duetSkill") && aliveEnemies.length > 1) {
-    pendingAction = { unit: u, key: key, targetType: "enemy" };
-    showTargetSelector(skill.name, "enemy");
+  // 1. 味方単体対象（ももこスキル1・2、わかなスキル1・2、ここねスキル1など）
+  if (skill.target === "ally" || skill.target === "other_ally") {
+    const aliveAllies = battle.units.filter(a => a.currentHp > 0 && (skill.target !== "other_ally" || a.id !== u.id));
+    if (aliveAllies.length === 0) {
+      return alert("対象にできる味方がいません！");
+    }
+    showTargetSelector(aliveAllies, (targetUnit) => {
+      executeAction(u, key, targetUnit);
+    });
+    return;
+  }
+
+  // 2. 自分自身・味方全体・敵全体対象（即発動）
+  if (skill.target === "self" || skill.target === "all_allies" || skill.target === "all_enemies") {
+    executeAction(u, key, null);
+    return;
+  }
+
+  // 3. 敵単体対象（default）
+  const aliveEnemies = battle.enemies.filter(e => e.currentHp > 0);
+  if (aliveEnemies.length === 1) {
+    executeAction(u, key, aliveEnemies[0]);
   } else {
-    executeAction(u, key, aliveEnemies[0] || null);
+    showTargetSelector(aliveEnemies, (targetEnemy) => {
+      executeAction(u, key, targetEnemy);
+    });
   }
 }
 
-function showTargetSelector(skillName, type) {
-  document.getElementById("command-panel").style.display = "none";
-  const selector = document.getElementById("target-selector");
-  selector.style.display = "block";
-  document.getElementById("target-prompt").textContent = `「${skillName}」の対象を選択`;
+function showTargetSelector(candidates, onSelect) {
+  const cmdPanel = document.getElementById("command-panel");
+  const targetPanel = document.getElementById("target-selector");
+  const listDiv = document.getElementById("target-list");
+  if (!cmdPanel || !targetPanel || !listDiv) return;
 
-  const btns = document.getElementById("target-buttons");
-  if (type === "ally") {
-    btns.innerHTML = battle.units.map((ally, idx) => {
-      if (ally.currentHp <= 0) return "";
-      return `<button class="target-btn" onclick="selectTarget(${idx})">${ally.emoji} ${ally.name}</button>`;
-    }).join("");
-  } else {
-    btns.innerHTML = battle.enemies.map((enemy, idx) => {
-      if (enemy.currentHp <= 0) return "";
-      return `<button class="target-btn" onclick="selectTarget(${idx})">${enemy.emoji} ${enemy.name}</button>`;
-    }).join("");
-  }
+  cmdPanel.style.display = "none";
+  targetPanel.style.display = "block";
+  listDiv.innerHTML = "";
+
+  candidates.forEach(c => {
+    const btn = document.createElement("button");
+    btn.className = "btn-target";
+    const hpText = `HP:${Math.max(0, c.currentHp)}/${c.maxHp}`;
+    btn.textContent = `${c.emoji || ""} ${c.name}（${hpText}）`;
+    btn.onclick = () => {
+      targetPanel.style.display = "none";
+      cmdPanel.style.display = "grid";
+      onSelect(c);
+    };
+    listDiv.appendChild(btn);
+  });
 }
 
 function cancelTarget() {
-  pendingAction = null;
-  document.getElementById("target-selector").style.display = "none";
-  document.getElementById("command-panel").style.display = "block";
-}
-
-function selectTarget(idx) {
-  if (!pendingAction) return;
-  const { unit, key, targetType } = pendingAction;
-  cancelTarget();
-  const targetObj = targetType === "ally" ? battle.units[idx] : battle.enemies[idx];
-  executeAction(unit, key, targetObj);
+  const cmdPanel = document.getElementById("command-panel");
+  const targetPanel = document.getElementById("target-selector");
+  if (targetPanel) targetPanel.style.display = "none";
+  if (cmdPanel) cmdPanel.style.display = "grid";
 }
 
 function calcDamage(attacker, power, targetEnemy) {
@@ -603,6 +626,7 @@ function executeAction(u, key, target) {
   battle.busy = true;
   u.actedCount = (u.actedCount || 0) + 1;
   const hpBefore = battle.enemies.reduce((sum, e) => sum + Math.max(0, e.currentHp), 0);
+  const aliveEnemiesBefore = battle.enemies.filter(e => e.currentHp > 0).length;
 
   if (key === "normal") {
     if (u.normal.type === "shield_guard") {
@@ -616,6 +640,20 @@ function executeAction(u, key, target) {
       const critText = res.isCrit ? "（会心！）" : "";
       setLog(`${u.name}の「${u.normal.name}」！ ${target.name}に ${res.dmg}ダメージ${critText}！（MP+5）`);
     }
+
+    // 【隠しギミック】ここね(c007)の通常攻撃カウント（6回で戦線離脱）
+    u.normalCount = (u.normalCount || 0) + 1;
+    if (u.id === "c007" && u.normalCount >= 6) {
+      u.currentHp = 0;
+      state.stats.kokoneTired = true;
+      saveGame();
+      setLog(`${u.name}は疲れてしまった…（通常攻撃を6回使用したため戦線離脱！）`);
+      updateBattleUI();
+      if (checkStageClear()) return;
+      setTimeout(nextTurn, 1100);
+      return;
+    }
+
   } else {
     const skill = u[key];
     u.currentMp -= skill.mpCost;
@@ -717,6 +755,24 @@ function executeAction(u, key, target) {
         }
         break;
       }
+      case "heal_atk_single": {
+        const heal = skill.healBase + Math.floor(u.battleAtk * skill.healMult);
+        target.currentHp = Math.min(target.maxHp, target.currentHp + heal);
+        target.buffs.atkUp = skill.turns;
+        setLog(`${u.name}の「${skill.name}」！ ${target.name}のHPを ${heal} 回復し、攻撃UP(3T)を付与！`);
+        break;
+      }
+      case "heal_atk_all": {
+        const heal = skill.healBase + Math.floor(u.battleAtk * skill.healMult);
+        battle.units.forEach(a => {
+          if (a.currentHp > 0) {
+            a.currentHp = Math.min(a.maxHp, a.currentHp + heal);
+            a.buffs.atkUp = skill.turns;
+          }
+        });
+        setLog(`${u.name}の「${skill.name}」！ 味方全体のHPを ${heal} 回復し、全員に攻撃UP(3T)を付与！`);
+        break;
+      }
     }
   }
 
@@ -726,6 +782,25 @@ function executeAction(u, key, target) {
     const dealt = Math.max(0, hpBefore - hpAfter);
     battle.totalDamageDealt += dealt;
     battle.enemies.forEach(e => { e.currentHp = e.maxHp; });
+  }
+
+
+  // アビリティ：行動時にパーティ全体のMPを15回復
+  if (u.ability.type === "kokone_passive" && u.currentHp > 0) {
+    battle.units.forEach(a => {
+      if (a.currentHp > 0) {
+        a.currentMp = Math.min(a.maxMp, a.currentMp + 15);
+      }
+    });
+  }
+
+  // 実績「やった！倒せたよ！」：ここね(c007)が敵にトドメを刺して撃破した
+  if (!battle.stage.isDamageChallenge && u.id === "c007") {
+    const aliveEnemiesAfter = battle.enemies.filter(e => e.currentHp > 0).length;
+    if (aliveEnemiesAfter < aliveEnemiesBefore) {
+      state.stats.kokoneKill = true;
+      saveGame();
+    }
   }
 
   updateBattleUI();
@@ -1863,5 +1938,9 @@ function finishDamageChallenge(isWiped = false) {
   showScreen("screen-stage");
 }
 
+function startGameFromTitle() {
+  showScreen("screen-home");
+}
+
 loadGame();
-showScreen("screen-home");
+showScreen("screen-title");

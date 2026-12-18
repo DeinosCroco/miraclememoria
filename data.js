@@ -200,7 +200,7 @@ const CHARACTERS = [
       effect: "steal_stat",
       power: 1.1,
       turns: 3,
-      desc: "敵に攻撃し、敵の攻撃ダウン→ゆき攻撃UP、または敵被ダメUP→ゆき軽減(3T)を奪う"
+      desc: "敵に攻撃し、敵の攻撃ダウン→ゆき攻撃UP、または敵被ダメUP→ゆき軽減(3T)"
     },
     skill2: {
       name: "押し付ける",
@@ -214,6 +214,44 @@ const CHARACTERS = [
       name: "うろうろする",
       type: "yuki_passive",
       desc: "攻撃力+50%。50%の確率でうろうろして行動しない"
+    }
+  },
+  {
+    id: "c007",
+    name: "ここね",
+    rarity: "SSR",
+    emoji: "💛",
+    image: "images/kokone.png",
+    isGacha: true,
+    hp: 95,
+    mp: 100,
+    atk: 15,
+    crit: 10,
+    normal: { name: "魔法の銃弾", type: "attack", power: 0.7, desc: "魔力を込めた銃弾で攻撃（MP+5）" },
+    skill1: {
+      name: "ヒールブースト",
+      mpCost: 12,
+      target: "other_ally",
+      effect: "heal_atk_single",
+      healBase: 65,
+      healMult: 1.8,
+      turns: 3,
+      desc: "自分以外の味方1人のHPを回復し、攻撃UP(3T)を付与"
+    },
+    skill2: {
+      name: "ミラクルシンフォニー",
+      mpCost: 22,
+      target: "all_allies",
+      effect: "heal_atk_all",
+      healBase: 45,
+      healMult: 1.2,
+      turns: 3,
+      desc: "味方全体のHPを回復し、全員に攻撃UP(3T)を付与"
+    },
+    ability: {
+      name: "ハッピーチャージ",
+      type: "kokone_passive",
+      desc: "行動するたび、パーティ全体のMPを15回復する"
     }
   }
 ];
@@ -416,8 +454,10 @@ const ACHIEVEMENTS = [
   { id: "ach_shy_momoko", title: "はずかしいよお🫣", desc: "ももこが自分自身に認識阻害を使用する", reward: 200, secret: true, check: (s) => !!s.stats.shyMomoko },
   { id: "ach_cute_mana", title: "ねえ、可愛いでしょ？", desc: "マナでミラーリアの攻撃を反射する", reward: 300, secret: true, hideTitle: true, check: (s) => !!s.stats.cuteMana },
   { id: "ach_stage5_nomana", title: "逆張り編成", desc: "第5話をマナを編成せずにクリアする", reward: 1000, check: (s) => !!s.stats.stage5NoMana }, // ← カンマ「,」確認
-  { id: "ach_yuki_join", title: "よろしくね", desc: "魔法の断片交換所で「ゆき」を仲間にする", reward: 300, secret: true, hideTitle: true, check: (s) => s.ownedIds.includes("c006") }, // ← カンマ「,」確認
-  { id: "ach_yuki_urouro", title: "うろうろ", desc: "ゆきが一度も行動せず、うろうろするだけで戦闘に勝利する", reward: 300, secret: true, check: (s) => !!s.stats.yukiUrouroWin }
+  { id: "ach_yuki_join", title: "よろしくね", desc: "魔法の断片交換所で「ゆき」を仲間にする", reward: 300, secret: true, hideTitle: true, check: (s) => s.ownedIds.includes("c006") }, 
+  { id: "ach_yuki_urouro", title: "うろうろ", desc: "ゆきが一度も行動せず、うろうろするだけで戦闘に勝利する", reward: 300, secret: true, check: (s) => !!s.stats.yukiUrouroWin },
+  { id: "ach_kokone_tired", title: "ごめん、疲れちゃった…", desc: "ここねが通常攻撃を6回使用して戦線離脱する", reward: 300, secret: true, hideTitle: true, check: (s) => !!s.stats.kokoneTired },
+  { id: "ach_kokone_kill", title: "やった！倒せたよ！", desc: "ここねの攻撃で敵にとどめを刺す", reward: 300, secret: true, hideTitle: true, check: (s) => !!s.stats.kokoneKill }
 ];
 
 // ==========================================

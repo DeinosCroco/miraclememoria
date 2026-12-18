@@ -19,6 +19,25 @@
       <div class="currency">💎 <span id="gem-count">300</span></div>
     </header>
 
+    <!-- 0. タイトル画面 -->
+    <section id="screen-title" class="screen active">
+      <div class="title-hero">
+        <div class="title-sub">～ 記憶と魔法が紡ぐRPG ～</div>
+        <h1 class="title-logo">✨ 魔法少女<br>ミラクル☆メモリア ✨</h1>
+        <div class="title-emojis">💜 🩷 💛 🤍 ❤️ 🩵</div>
+        <button class="btn-title-start" onclick="showScreen('screen-home')">▶ TAP TO START</button>
+      </div>
+
+      <div class="recommend-box">
+        <div class="recommend-label">🎮 おすすめの姉妹作ゲーム</div>
+        <a href="https://deinoscroco.github.io/puzzle_miraiyoumaker/" target="_blank" rel="noopener noreferrer" class="recommend-banner">
+          <div class="recommend-badge">PLAY NOW!</div>
+          <div class="recommend-title">☆ パズル☆ミライユメイカー ☆</div>
+          <div class="recommend-desc">素材を生み出して進化させる合体パズル！タップで遊ぶ ↗</div>
+        </a>
+      </div>
+    </section>
+
     <!-- ホーム画面 -->
     <section id="screen-home" class="screen active">
       <div class="hero-card">
@@ -88,10 +107,10 @@
       <div id="battle-party" class="battle-party"></div>
 
       <!-- 味方ターゲット選択用パネル -->
-      <div id="target-selector" class="target-selector" style="display:none;">
-        <div id="target-prompt" class="turn-label">対象を選択してください</div>
-        <div id="target-buttons" class="target-buttons"></div>
-        <button class="btn-cancel" onclick="cancelTarget()">キャンセル</button>
+      <div id="target-selector" style="display:none;">
+        <div id="target-prompt" style="font-weight:bold; font-size:13px; color:#8a3ffc;">対象を選択してください</div>
+        <div id="target-list"></div>
+        <button class="btn-sub" style="width:100%; padding:8px;" onclick="cancelTarget()">キャンセル</button>
       </div>
 
       <!-- 味方ステータス詳細モーダル -->
