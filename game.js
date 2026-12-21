@@ -1942,7 +1942,7 @@ function startGameFromTitle() {
   showScreen("screen-home");
 }
 
-const AD_IMAGES = ["images/ad1.png", "images/ad2.png"];
+const AD_IMAGES = ["images/ad1.png", "images/ad2.png", "images/ad3.png"];
 let adCountdownTimer = null;
 
 function getTodayDateStr() {
