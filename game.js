@@ -1346,8 +1346,11 @@ const FRAGMENT_SHOP_CATALOG = [
 ];
 
 function renderShopScreen() {
-  document.getElementById("shop-point-count").textContent = state.points || 0;
-  document.getElementById("shop-fragment-count").textContent = state.magicFragments || 0;
+  const remainAds = getRemainingAdCount();
+  const adRemainEl = document.getElementById("ad-gem-remain");
+  const adBtnEl = document.getElementById("btn-watch-ad");
+  if (adRemainEl) adRemainEl.textContent = `本日の残り回数：あと ${remainAds} / 3 回（1回 💎100）`;
+  if (adBtnEl) adBtnEl.disabled = remainAds <= 0;
 
   // 1. ポイント交換：スキップチケット
   const pointList = document.getElementById("shop-point-list");
@@ -1937,6 +1940,72 @@ function finishDamageChallenge(isWiped = false) {
 
 function startGameFromTitle() {
   showScreen("screen-home");
+}
+
+const AD_IMAGES = ["images/ad1.png", "images/ad2.png"];
+let adCountdownTimer = null;
+
+function getTodayDateStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+}
+
+function getRemainingAdCount() {
+  const today = getTodayDateStr();
+  if (!state.adWatch || state.adWatch.date !== today) {
+    state.adWatch = { date: today, count: 0 };
+  }
+  return Math.max(0, 3 - state.adWatch.count);
+}
+
+function openAdModal() {
+  if (getRemainingAdCount() <= 0) {
+    return alert("本日の広告視聴上限（3回）に達しました！また明日お試しください。");
+  }
+
+  // 2種類のPNG画像からランダムで1枚選択（URLリンクなし）
+  const pickedImg = AD_IMAGES[Math.floor(Math.random() * AD_IMAGES.length)];
+  const frame = document.querySelector(".ad-image-frame");
+  if (frame) {
+    frame.innerHTML = `<img src="${pickedImg}" alt="広告画像" style="width:100%; border-radius:10px; display:block;" onerror="this.outerHTML='<div style=\\'padding:40px 10px; background:#f3e8ff; border-radius:10px; font-weight:bold; color:#8a3ffc;\\'>✨ 魔法少女ミラクル☆メモリア ✨<br>CM再生中…</div>'">`;
+  }
+
+  const timerText = document.getElementById("ad-timer-text");
+  const claimBtn = document.getElementById("btn-ad-claim");
+  let sec = 5;
+
+  timerText.textContent = `報酬受け取りまであと ${sec} 秒…`;
+  claimBtn.disabled = true;
+  claimBtn.textContent = `💎100 を受け取る（${sec}）`;
+  document.getElementById("ad-modal").style.display = "flex";
+
+  if (adCountdownTimer) clearInterval(adCountdownTimer);
+  adCountdownTimer = setInterval(() => {
+    sec--;
+    if (sec > 0) {
+      timerText.textContent = `報酬受け取りまであと ${sec} 秒…`;
+      claimBtn.textContent = `💎100 を受け取る（${sec}）`;
+    } else {
+      clearInterval(adCountdownTimer);
+      adCountdownTimer = null;
+      timerText.textContent = "✨ 視聴完了！報酬を受け取れます";
+      claimBtn.textContent = "💎100 を受け取る";
+      claimBtn.disabled = false;
+    }
+  }, 1000);
+}
+
+function claimAdReward() {
+  if (getRemainingAdCount() <= 0) return;
+
+  state.adWatch.count++;
+  state.gems += 100;
+  document.getElementById("gem-count").textContent = state.gems;
+  saveGame();
+
+  document.getElementById("ad-modal").style.display = "none";
+  alert(`🎉 広告視聴報酬として 魔導石 💎100 を獲得しました！（本日の残り: ${getRemainingAdCount()}回）`);
+  renderShopScreen();
 }
 
 loadGame();
