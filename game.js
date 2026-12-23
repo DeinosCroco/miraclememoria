@@ -14,6 +14,8 @@ let pendingAction = null;
 
 function saveGame() {
   checkNewAchievements();
+  const gemEl = document.getElementById("gem-count");
+  if (gemEl) gemEl.textContent = state.gems || 0;
   localStorage.setItem("miramemo_save_v2", JSON.stringify(state));
 }
 
