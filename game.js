@@ -72,13 +72,12 @@ function showScreen(screenId) {
   document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
   const target = document.getElementById(screenId);
   if (target) target.classList.add("active");
-  document.getElementById("gem-count").textContent = state.gems;
 
   if (screenId === "screen-home") renderHome();
   if (screenId === "screen-stage") renderStages();
-  if (screenId === "screen-party") renderPartyEdit();
-  if (screenId === "screen-gacha") renderGachaScreen();
   if (screenId === "screen-train") renderTrainScreen();
+  if (screenId === "screen-party") renderPartyScreen();
+  if (screenId === "screen-gacha") renderGachaScreen();
   if (screenId === "screen-shop") renderShopScreen();
   if (screenId === "screen-achieve") renderAchieveScreen();
 }
@@ -361,7 +360,8 @@ function startBattleWithStageObj(st) {
           dmgCutAll: 0,
           atkUp: 0,      // 攻撃UP(+30%〜+40%)
           atkDown: 0,    // 攻撃DOWN(-25%)
-          defDown: 0     // 防御DOWN(被ダメ+25%)
+          defDown: 0,     // 防御DOWN(被ダメ+25%)
+          optimize: 0    // バフの初期化
         },
         sleepTurns: 0,
         actedCount: 0,
@@ -416,6 +416,7 @@ function updateBattleUI() {
     if (e.charmTurns > 0) eTags.push(`<span class="tag debuff">幻惑(${e.charmTurns})</span>`);
     if (e.atkDownTurns > 0) eTags.push(`<span class="tag debuff">攻撃DOWN(${e.atkDownTurns})</span>`);
     if (e.vulnTurns > 0) eTags.push(`<span class="tag debuff">被ダメUP(${e.vulnTurns})</span>`);
+    if (u.buffs.optimize > 0) tags.push('<span class="tag buff">最適化(' + u.buffs.optimize + ')</span>');
 
     const hpAreaHtml = battle.stage.isDamageChallenge
       ? `<div style="background:#fff0f7; border:1px solid #ff7eb3; border-radius:8px; padding:4px; margin-top:4px; font-weight:bold; color:#db2777;">
@@ -591,11 +592,15 @@ function cancelTarget() {
 }
 
 function calcDamage(attacker, power, targetEnemy) {
+  // 敵の回避判定（絶対命中バフ absHit があれば必中）
+  if (targetEnemy && targetEnemy.evadeRate > 0 && attacker.buffs.absHit <= 0 && Math.random() < targetEnemy.evadeRate) {
+    return { dmg: 0, isCrit: false, evaded: true };
+  }
+
   let atk = attacker.battleAtk;
   if (attacker.buffs.doping > 0) atk = Math.floor(atk * 1.7);
   if (attacker.buffs.atkUp > 0) atk = Math.floor(atk * 1.35);
   if (attacker.buffs.atkDown > 0) atk = Math.floor(atk * 0.75);
-
   if (attacker.ability.type === "blind_killer" && targetEnemy && targetEnemy.blindTurns > 0) {
     atk = Math.floor(atk * 1.5);
   }
@@ -608,8 +613,17 @@ function calcDamage(attacker, power, targetEnemy) {
     dmg = Math.floor(dmg * 1.3);
   }
 
-  const isCrit = Math.random() * 100 < attacker.battleCrit;
-  if (isCrit) dmg = Math.floor(dmg * 1.5);
+  // あずさのアビリティ「効率的な処理」：敵の失ったHP割合に応じて最大+50%ダメージ
+  if (attacker.ability.type === "azusa_passive" && targetEnemy && targetEnemy.maxHp > 0 && !battle.stage.isDamageChallenge) {
+    const lostRatio = Math.max(0, (targetEnemy.maxHp - targetEnemy.currentHp) / targetEnemy.maxHp);
+    dmg = Math.floor(dmg * (1 + lostRatio * 0.5));
+  }
+
+  // 会心率・会心ダメージ計算（最適化バフがあれば会心率+40%・会心倍率2.2倍）
+  const bonusCrit = attacker.buffs.optimize > 0 ? 40 : 0;
+  const critMult = attacker.buffs.optimize > 0 ? 2.2 : 1.5;
+  const isCrit = Math.random() * 100 < (attacker.battleCrit + bonusCrit);
+  if (isCrit) dmg = Math.floor(dmg * critMult);
 
   // 敵のダメージカット適用
   if (targetEnemy && targetEnemy.dmgCut > 0) {
@@ -633,9 +647,13 @@ function executeAction(u, key, target) {
     } else {
       u.currentMp = Math.min(u.maxMp, u.currentMp + 5);
       const res = calcDamage(u, u.normal.power, target);
-      target.currentHp -= res.dmg;
-      const critText = res.isCrit ? "（会心！）" : "";
-      setLog(`${u.name}の「${u.normal.name}」！ ${target.name}に ${res.dmg}ダメージ${critText}！（MP+5）`);
+      if (res.evaded) {
+        setLog(`${u.name}の「${u.normal.name}」！ しかし ${target.name}に素早くかわされた！（MP+5）`);
+      } else {
+        target.currentHp -= res.dmg;
+        const critText = res.isCrit ? "（会心！）" : "";
+        setLog(`${u.name}の「${u.normal.name}」！ ${target.name}に ${res.dmg}ダメージ${critText}！（MP+5）`);
+      }
     }
 
     // 【隠しギミック】ここね(c007)の通常攻撃カウント（6回で戦線離脱）
@@ -770,6 +788,43 @@ function executeAction(u, key, target) {
         setLog(`${u.name}の「${skill.name}」！ 味方全体のHPを ${heal} 回復し、全員に攻撃UP(3T)を付与！`);
         break;
       }
+      case "execute_process": {
+        // 敵にかかっているデバフの種類数をカウント
+        let debuffCount = 0;
+        if (target.blindTurns > 0) debuffCount++;
+        if (target.confuseTurns > 0) debuffCount++;
+        if (target.charmTurns > 0) debuffCount++;
+        if (target.atkDownTurns > 0) debuffCount++;
+        if (target.vulnTurns > 0) debuffCount++;
+
+        const totalPower = skill.power + debuffCount * 0.4;
+        const res = calcDamage(u, totalPower, target);
+
+        if (res.evaded) {
+          setLog(`${u.name}の「${skill.name}」！ しかし ${target.name}にかわされた！`);
+          break;
+        }
+
+        target.currentHp -= res.dmg;
+        const critText = res.isCrit ? "（会心！）" : "";
+        const debuffText = debuffCount > 0 ? `【デバフ${debuffCount}個特攻】` : "";
+
+        // 攻撃後に敵の残りHPが1000以下なら即死（ダメージチャレンジボスは対象外）
+        if (!battle.stage.isDamageChallenge && target.currentHp > 0 && target.currentHp <= 1000) {
+          target.currentHp = 0;
+          state.stats.azusaExecute = true;
+          saveGame();
+          setLog(`${u.name}の「${skill.name}」${debuffText}！ ${res.dmg}ダメージ${critText}！ 残存HP1000以下を検知――対象を即死させた！`);
+        } else {
+          setLog(`${u.name}の「${skill.name}」${debuffText}！ ${target.name}に ${res.dmg}ダメージ${critText}！`);
+        }
+        break;
+      }
+      case "optimize_crit": {
+        target.buffs.optimize = skill.turns;
+        setLog(`${u.name}の「${skill.name}」！ ${target.name}の会心率と会心ダメージが大幅に上昇した(3T)！`);
+        break;
+      }
     }
   }
 
@@ -837,11 +892,23 @@ function checkStageClear() {
         return;
       }
 
-      alert("ステージクリア！ 魔導石 💎" + battle.stage.reward + " を獲得！");
+      const isFirstStage5Clear = !battle.stage.isEventStage && battle.stage.id === 5 && (state.clearedStage || 0) < 5;
+
       state.gems += battle.stage.reward;
       if (!battle.stage.isEventStage && battle.stage.id > state.clearedStage) {
         state.clearedStage = battle.stage.id;
       }
+
+      if (isFirstStage5Clear) {
+        alert(
+          `ステージクリア！ 魔導石 💎${battle.stage.reward} を獲得！\n\n` +
+          `🎉【新キャラ解放】🎉\n` +
+          `ガチャ＆交換所に新キャラ「🩶 あずさ」が追加されました！`
+        );
+      } else {
+        alert(`ステージクリア！ 魔導石 💎${battle.stage.reward} を獲得！`);
+      }
+
       // 第5話をマナ(c004)なしでクリアした際の実績判定
       if (battle.stage.id === 5 && !battle.units.some(u => u.id === "c004")) {
         state.stats.stage5NoMana = true;
@@ -1096,8 +1163,8 @@ function enemyTurn() {
     // 3-C. 通常の全体・単体攻撃（星野セイのスキル含む）
     enemy.isCharging = false;
 
-    // 全体攻撃（触手 / 呪文《炎の精の招来》）
-    if (action.type === "all" || action.type === "all_mp_drain") {
+    // 全体攻撃（触手 / 炎の精の招来 / 催眠の胞子）
+    if (action.type === "all" || action.type === "all_mp_drain" || action.type === "all_sleep") {
       let msgs = [`${enemy.name}の「${action.name}」！`];
       battle.units.forEach(u => {
         if (u.currentHp > 0) {
@@ -1105,6 +1172,10 @@ function enemyTurn() {
           if (action.type === "all_mp_drain" && Math.random() < (action.drainChance || 0.3)) {
             u.currentMp = Math.max(0, u.currentMp - (action.mpDrain || 5));
             extra = `(MP-${action.mpDrain || 5})`;
+          }
+          if (action.type === "all_sleep" && u.buffs.doping <= 0 && u.sleepTurns <= 0 && Math.random() < (action.sleepChance || 0.35)) {
+            u.sleepTurns = 2;
+            extra = "(睡眠付与！)";
           }
           msgs.push(applyDamageToUnit(u, rawDmg, "", enemy) + extra);
         }
@@ -1181,6 +1252,7 @@ function endEnemyTurnCleanup() {
     if (e.charmTurns > 0) e.charmTurns--;
     if (e.atkDownTurns > 0) e.atkDownTurns--;
     if (e.vulnTurns > 0) e.vulnTurns--;
+    if (u.buffs.optimize > 0) u.buffs.optimize--;
     e.actionStep = (e.actionStep || 0) + 1;
     e.nextAction = pickNextEnemyAction(e, e.actionStep);
   });
@@ -1225,11 +1297,11 @@ function renderGachaScreen() {
 }
 
 function pullGacha(times = 1) {
-  const pool = getGachaPool();
-  if (pool.length === 0) {
-    alert("ガチャキャラクターは今後のアップデートで実装予定です！魔導石は大切に保管しておこう。");
-    return;
-  }
+  const pool = CHARACTERS.filter(c => {
+    if (!c.isGacha) return false;
+    if (c.unlockStage && (state.clearedStage || 0) < c.unlockStage) return false;
+    return true;
+  });
 
   const cost = 100 * times;
   if (state.gems < cost) {
@@ -1346,6 +1418,9 @@ const FRAGMENT_SHOP_CATALOG = [
 ];
 
 function renderShopScreen() {
+  document.getElementById("shop-point-count").textContent = state.points || 0;
+  document.getElementById("shop-fragment-count").textContent = state.magicFragments || 0;
+
   const remainAds = getRemainingAdCount();
   const adRemainEl = document.getElementById("ad-gem-remain");
   const adBtnEl = document.getElementById("btn-watch-ad");
@@ -1365,9 +1440,13 @@ function renderShopScreen() {
       '<div class="shop-pack-btns">' + ticketBtnsHtml + '</div>' +
     '</div>';
 
-  // 2. ポイント交換：キャラクター（500P・魔法の断片限定キャラは除外）
+  // 2. ポイント交換：キャラクター（500P・魔法の断片限定キャラと未解放キャラは除外）
   const charaList = document.getElementById("shop-chara-list");
-  charaList.innerHTML = CHARACTERS.filter(c => !c.fragmentOnly).map(c => {
+  charaList.innerHTML = CHARACTERS.filter(c => {
+    if (c.fragmentOnly) return false;
+    if (c.unlockStage && (state.clearedStage || 0) < c.unlockStage) return false;
+    return true;
+  }).map(c => {
     const isOwned = state.ownedIds.includes(c.id);
     const p = isOwned ? ensureCharProgress(c.id) : { awaken: 0, dupes: 0 };
     const isMaxed = isOwned && (p.awaken + p.dupes >= 5);
@@ -1769,6 +1848,7 @@ function openUnitDetail(index) {
   if (u.buffs.atkUp > 0) activeEffects.push("攻撃UP(残" + u.buffs.atkUp + "T)"); // ← この1行を追加！
   if (u.buffs.atkDown > 0) activeEffects.push("攻撃DOWN(残" + u.buffs.atkDown + "T)");
   if (u.buffs.defDown > 0) activeEffects.push("防御DOWN(残" + u.buffs.defDown + "T)");
+  if (u.buffs.optimize > 0) activeEffects.push("処理アルゴリズム：最適化(残" + u.buffs.optimize + "T)");
 
   const effectText = activeEffects.length > 0 ? activeEffects.join(" / ") : "なし";
   const duetHtml = u.duetSkill

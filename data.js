@@ -253,7 +253,43 @@ const CHARACTERS = [
       type: "kokone_passive",
       desc: "行動するたび、パーティ全体のMPを15回復する"
     }
+  },
+  {
+    id: "c008",
+    name: "あずさ",
+    rarity: "SSR",
+    emoji: "🩶",
+    image: "images/azusa.png",
+    isGacha: true,
+    unlockStage: 5, // ← 第5話クリア以降にガチャ・交換所へ登場
+    hp: 120,
+    mp: 70,
+    atk: 28,
+    crit: 15,
+    normal: { name: "処断", type: "attack", power: 1.0, desc: "無駄のない軌道で攻撃（MP+5）" },
+    skill1: {
+      name: "実行：処理",
+      mpCost: 22,
+      target: "enemy",
+      effect: "execute_process",
+      power: 1.2,
+      desc: "敵のデバフ数×0.4倍の威力UP攻撃。攻撃後に敵HPが1000以下なら即死させる"
+    },
+    skill2: {
+      name: "処理アルゴリズム：最適化",
+      mpCost: 20,
+      target: "ally",
+      effect: "optimize_crit",
+      turns: 3,
+      desc: "味方1人（自身を含む）に会心率+40%＆会心ダメージ大幅UP(3T)を付与"
+    },
+    ability: {
+      name: "効率的な処理",
+      type: "azusa_passive",
+      desc: "敵の失ったHP割合に応じてダメージ上昇（最大+50%）"
+    }
   }
+
 ];
 
 const STAGES = [
@@ -367,6 +403,105 @@ const STAGES = [
         ]
       }
     ]
+  },
+  {
+    id: 6,
+    name: "第6話：霧の迷宮と幻影の騎士",
+    recommended: "💜わかな / 🩵ゆき",
+    reward: 600,
+    enemies: [
+      {
+        name: "幻影の剣士・ヴェール",
+        emoji: "🗡️",
+        hp: 1350,
+        atk: 58,
+        evadeRate: 0.45,
+        actions: [
+          { name: "ミラージュスラッシュ", type: "single", mult: 1.15 },
+          { name: "霧の斬撃", type: "all", mult: 0.7 }
+        ]
+      },
+      {
+        name: "幻影の盾騎士・フォグ",
+        emoji: "🛡️",
+        hp: 1500,
+        atk: 48,
+        dmgCut: 0.3,
+        actions: [
+          { name: "シールドバッシュ", type: "single", mult: 1.0 },
+          { name: "重圧の咆哮", type: "all", mult: 0.65 }
+        ]
+      }
+    ]
+  },
+  {
+    id: 7,
+    name: "第7話：眠りの森の夢喰い魔獣",
+    recommended: "🩷メイリン / 💛ここね",
+    reward: 700,
+    enemies: [
+      {
+        name: "ナイトメア・ベヒモス",
+        emoji: "🐗",
+        hp: 2900,
+        atk: 62,
+        actions: [
+          { name: "粉砕プレス", type: "single", mult: 1.25 },
+          { name: "催眠の胞子", type: "all_sleep", mult: 0.65, sleepChance: 0.35 }
+        ]
+      }
+    ]
+  },
+  {
+    id: 8,
+    name: "第8話：深淵の双子魔女",
+    recommended: "❤️イナバ / 💙ももこ",
+    reward: 800,
+    enemies: [
+      {
+        name: "紅の魔女・ルージュ",
+        emoji: "🔮",
+        hp: 1850,
+        atk: 68,
+        actions: [
+          { name: "クリムゾンフレア", type: "single", mult: 1.3 },
+          { name: "業火の渦", type: "all", mult: 0.85 }
+        ]
+      },
+      {
+        name: "蒼の魔女・アズール",
+        emoji: "❄️",
+        hp: 1850,
+        atk: 65,
+        actions: [
+          { name: "コキュートス", type: "single", mult: 1.25 },
+          { name: "絶対零度の吹雪", type: "all", mult: 0.8 }
+        ]
+      }
+    ]
+  },
+  {
+    id: 9,
+    name: "第9話：記憶の果ての終焉竜",
+    recommended: "🤍マナ / 💛ここね / 全員の総力戦",
+    reward: 1000,
+    enemies: [
+      {
+        name: "終焉の記憶竜・クロニクル",
+        emoji: "🐉",
+        hp: 4200,
+        atk: 72,
+        immuneCharm: true,
+        confuseResist: true,
+        dmgCut: 0.25,
+        pattern: [
+          { name: "竜の爪撃", type: "single", mult: 1.2 },
+          { name: "記憶の奔流", type: "all", mult: 0.85 },
+          { name: "終末の鼓動（溜め）", type: "charge", mult: 0, warn: "⚠️ 軽減を付与してブレスを防ごう！" },
+          { name: "エターナル・ブレス", type: "all_reflectable", mult: 2.5 }
+        ]
+      }
+    ]
   }
  ];
 
@@ -442,7 +577,12 @@ const TRAIN_DUNGEONS = [
 const ACHIEVEMENTS = [
   { id: "ach_stage1", title: "はじめての勝利", desc: "第1話をクリアする", reward: 100, check: (s) => s.clearedStage >= 1 },
   { id: "ach_stage3", title: "月夜の決着", desc: "第3話をクリアする", reward: 200, check: (s) => s.clearedStage >= 3 },
-  { id: "ach_stage4", title: "幻影の突破者", desc: "第4話をクリアする", reward: 300, check: (s) => s.clearedStage >= 4 },
+  { id: "ach_stage4", title: "迷いの森の踏破者", desc: "第4話をクリアする", reward: 300, check: (s) => s.clearedStage >= 4 },
+  { id: "ach_stage5", title: "鏡界の守護者・撃破", desc: "第5話をクリアする", reward: 400, check: (s) => s.clearedStage >= 5 },
+  { id: "ach_stage6", title: "霧の迷宮の突破者", desc: "第6話をクリアする", reward: 500, check: (s) => s.clearedStage >= 6 },
+  { id: "ach_stage7", title: "悪夢を払いし者", desc: "第7話をクリアする", reward: 600, check: (s) => s.clearedStage >= 7 },
+  { id: "ach_stage8", title: "深淵の魔女・討伐", desc: "第8話をクリアする", reward: 700, check: (s) => s.clearedStage >= 8 },
+  { id: "ach_stage9", title: "記憶を紡ぐ魔法少女", desc: "第9話をクリアする", reward: 1000, check: (s) => s.clearedStage >= 9 },
   { id: "ach_gacha10", title: "運命の召喚士", desc: "ガチャを累計10回引く", reward: 150, check: (s) => (s.stats.gachaCount || 0) >= 10 },
   { id: "ach_lv10", title: "成長する魔法少女", desc: "いずれかのキャラをLv.10以上にする", reward: 150, check: (s) => Object.values(s.charData || {}).some(c => c.lv >= 10) },
   { id: "ach_awaken1", title: "さらなる高みへ", desc: "いずれかのキャラを1回以上覚醒する", reward: 200, check: (s) => Object.values(s.charData || {}).some(c => c.awaken >= 1) },
@@ -457,7 +597,8 @@ const ACHIEVEMENTS = [
   { id: "ach_yuki_join", title: "よろしくね", desc: "魔法の断片交換所で「ゆき」を仲間にする", reward: 300, secret: true, hideTitle: true, check: (s) => s.ownedIds.includes("c006") }, 
   { id: "ach_yuki_urouro", title: "うろうろ", desc: "ゆきが一度も行動せず、うろうろするだけで戦闘に勝利する", reward: 300, secret: true, check: (s) => !!s.stats.yukiUrouroWin },
   { id: "ach_kokone_tired", title: "ごめん、疲れちゃった…", desc: "ここねが通常攻撃を6回使用して戦線離脱する", reward: 300, secret: true, hideTitle: true, check: (s) => !!s.stats.kokoneTired },
-  { id: "ach_kokone_kill", title: "やった！倒せたよ！", desc: "ここねの攻撃で敵にとどめを刺す", reward: 300, secret: true, hideTitle: true, check: (s) => !!s.stats.kokoneKill }
+  { id: "ach_kokone_kill", title: "やった！倒せたよ！", desc: "ここねの攻撃で敵にとどめを刺す", reward: 300, secret: true, hideTitle: true, check: (s) => !!s.stats.kokoneKill },
+  { id: "ach_azusa_execute", title: "迅速な処理", desc: "あずさの「実行：処理」で敵を即死させる", reward: 300, secret: true, check: (s) => !!s.stats.azusaExecute }
 ];
 
 // ==========================================
