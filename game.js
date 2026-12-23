@@ -1845,7 +1845,10 @@ function openUnitDetail(index) {
   if (u.buffs.absEvade > 0) activeEffects.push("絶対回避(残" + u.buffs.absEvade + "T)");
   if (u.buffs.absHit > 0) activeEffects.push("絶対命中(残" + u.buffs.absHit + "T)");
   if (u.buffs.doping > 0) activeEffects.push("攻撃大幅UP＆不眠(残" + u.buffs.doping + "T)");
-  if (u.buffs.atkUp > 0) activeEffects.push("攻撃UP(残" + u.buffs.atkUp + "T)"); // ← この1行を追加！
+  if (u.buffs.atkUp > 0) activeEffects.push("攻撃UP(残" + u.buffs.atkUp + "T)");
+  if (u.buffs.shieldOnce) activeEffects.push("盾構え(次ダメージ軽減)");
+  if (u.buffs.dmgCutSelf > 0) activeEffects.push("ダメージ軽減(残" + u.buffs.dmgCutSelf + "T)");
+  if (u.buffs.dmgCutAll > 0) activeEffects.push("全体ダメージ軽減(残" + u.buffs.dmgCutAll + "T)");
   if (u.buffs.atkDown > 0) activeEffects.push("攻撃DOWN(残" + u.buffs.atkDown + "T)");
   if (u.buffs.defDown > 0) activeEffects.push("防御DOWN(残" + u.buffs.defDown + "T)");
   if (u.buffs.optimize > 0) activeEffects.push("処理アルゴリズム：最適化(残" + u.buffs.optimize + "T)");
