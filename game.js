@@ -416,7 +416,6 @@ function updateBattleUI() {
     if (e.charmTurns > 0) eTags.push(`<span class="tag debuff">幻惑(${e.charmTurns})</span>`);
     if (e.atkDownTurns > 0) eTags.push(`<span class="tag debuff">攻撃DOWN(${e.atkDownTurns})</span>`);
     if (e.vulnTurns > 0) eTags.push(`<span class="tag debuff">被ダメUP(${e.vulnTurns})</span>`);
-    if (u.buffs.optimize > 0) tags.push('<span class="tag buff">最適化(' + u.buffs.optimize + ')</span>');
 
     const hpAreaHtml = battle.stage.isDamageChallenge
       ? `<div style="background:#fff0f7; border:1px solid #ff7eb3; border-radius:8px; padding:4px; margin-top:4px; font-weight:bold; color:#db2777;">
@@ -456,6 +455,7 @@ function updateBattleUI() {
     if (u.buffs.shieldOnce) tags.push('<span class="tag buff">盾構え</span>');
     if (u.buffs.dmgCutSelf > 0) tags.push('<span class="tag buff">ダメカット(' + u.buffs.dmgCutSelf + ')</span>');
     if (u.buffs.dmgCutAll > 0) tags.push('<span class="tag buff">全体軽減(' + u.buffs.dmgCutAll + ')</span>');
+    if (u.buffs.optimize > 0) tags.push('<span class="tag buff">最適化(' + u.buffs.optimize + ')</span>');
 
     return `<div class="battle-unit ${active} ${dead}" onclick="openUnitDetail(${i})" style="cursor:pointer;">
       <div>${getCharaIcon(u, 44)}</div>
@@ -1252,7 +1252,6 @@ function endEnemyTurnCleanup() {
     if (e.charmTurns > 0) e.charmTurns--;
     if (e.atkDownTurns > 0) e.atkDownTurns--;
     if (e.vulnTurns > 0) e.vulnTurns--;
-    if (u.buffs.optimize > 0) u.buffs.optimize--;
     e.actionStep = (e.actionStep || 0) + 1;
     e.nextAction = pickNextEnemyAction(e, e.actionStep);
   });
@@ -1269,6 +1268,7 @@ function endEnemyTurnCleanup() {
     if (u.buffs.atkUp > 0) u.buffs.atkUp--;
     if (u.buffs.atkDown > 0) u.buffs.atkDown--;
     if (u.buffs.defDown > 0) u.buffs.defDown--;
+    if (u.buffs.optimize > 0) u.buffs.optimize--;
   });
 
   battle.turnIndex = -1;
