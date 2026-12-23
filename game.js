@@ -76,8 +76,8 @@ function showScreen(screenId) {
   if (screenId === "screen-home") renderHome();
   if (screenId === "screen-stage") renderStages();
   if (screenId === "screen-train") renderTrainScreen();
-  if (screenId === "screen-party") renderPartyScreen();
-  if (screenId === "screen-gacha") renderGachaScreen();
+  if (screenId === "screen-party") renderPartyEdit();
+  if (screenId === "screen-gacha" && typeof renderGachaScreen === "function") renderGachaScreen();
   if (screenId === "screen-shop") renderShopScreen();
   if (screenId === "screen-achieve") renderAchieveScreen();
 }
