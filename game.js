@@ -1363,6 +1363,7 @@ function endEnemyTurnCleanup() {
     if (u.buffs.atkDown > 0) u.buffs.atkDown--;
     if (u.buffs.defDown > 0) u.buffs.defDown--;
     if (u.buffs.optimize > 0) u.buffs.optimize--;
+
     // 1. 魔法重奏「魔力循環」による全体MP10回復
     if (u.buffs.mpRegen > 0) {
       battle.units.forEach(a => {
@@ -1394,7 +1395,6 @@ function endEnemyTurnCleanup() {
           }
           setLog(`${u.name}のMPが尽きた！「状態維持」が解除され蓄積ダメージ ${u.storedDmg} を受けた！`);
           u.storedDmg = 0;
-          updateBattleUI();
         }
       }
     }
@@ -1402,9 +1402,10 @@ function endEnemyTurnCleanup() {
     if (u.buffs.counter > 0) u.buffs.counter--;
   });
 
+  updateBattleUI();
+
   // 蓄積ダメージ等で味方が全滅していないかチェック
   if (battle.units.every(u => u.currentHp <= 0)) {
-    updateBattleUI();
     setTimeout(() => {
       if (battle.stage.isDamageChallenge) {
         finishDamageChallenge(true);
@@ -1416,12 +1417,11 @@ function endEnemyTurnCleanup() {
     return;
   }
 
-  battle.turnIndex = -1;
-  nextTurn();
-}
-
-  battle.turnIndex = -1;
-  nextTurn();
+  // 生き残っている場合は1秒後に次のターンの味方行動へ進む
+  setTimeout(() => {
+    battle.turnIndex = -1;
+    nextTurn();
+  }, 1000);
 }
 
 function getGachaPool() {
