@@ -257,7 +257,7 @@ const CHARACTERS = [
       name: "魔力循環",
       partnerId: "c009",
       mpCost: 20,
-      cd: 10,
+      cooldown: 10,
       target: "all_allies",
       effect: "mp_regen_all",
       turns: 5,

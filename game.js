@@ -877,7 +877,9 @@ function executeAction(u, key, target) {
       }
       case "mp_regen_all": {
         u.buffs.mpRegen = skill.turns;
-        setLog(`${u.name}＆チサトの魔法重奏「${skill.name}」！ ${skill.turns}ターンの間、毎ターン味方全体のMPを10回復！`);
+        u.duetCd = skill.cooldown || skill.cd || 10;
+        state.stats.duetCount = (state.stats.duetCount || 0) + 1;
+        setLog(`💞魔法重奏《マギアハルモニア》「${skill.name}」！ ${skill.turns}ターンの間、毎ターン味方全体のMPを10回復！`);
         break;
       }
     }
