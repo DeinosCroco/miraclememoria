@@ -252,6 +252,16 @@ const CHARACTERS = [
       name: "ハッピーチャージ",
       type: "kokone_passive",
       desc: "行動するたび、パーティ全体のMPを15回復する"
+    },
+    duetSkill: {
+      name: "魔力循環",
+      partnerId: "c009",
+      mpCost: 20,
+      cd: 10,
+      target: "all_allies",
+      effect: "mp_regen_all",
+      turns: 5,
+      desc: "【チサト編成時】5ターンの間、毎ターン終了時にパーティ全体のMPを10回復（CT:10T）"
     }
   },
   {
@@ -288,8 +298,46 @@ const CHARACTERS = [
       type: "azusa_passive",
       desc: "敵の失ったHP割合に応じてダメージ上昇（最大+50%）"
     }
+  },
+  {
+    id: "c009",
+    name: "チサト",
+    rarity: "SSR",
+    emoji: "💚",
+    image: "images/chisato.png",
+    isGacha: true,
+    hp: 160,
+    mp: 100,
+    atk: 26,
+    crit: 10,
+    normal: {
+      name: "スイング",
+      type: "swing_counter",
+      power: 1.15,
+      desc: "中倍率攻撃＋自身にカウンター(2T)を付与（MP+5）"
+    },
+    skill1: {
+      name: "全体維持",
+      mpCost: 20,
+      target: "all_allies",
+      effect: "party_invincible",
+      turns: 5,
+      desc: "味方全体のダメージを5ターン無効化（効果中、毎ターン終了時にチサトのMPを10消費）"
+    },
+    skill2: {
+      name: "投げつける",
+      mpCost: 25,
+      target: "enemy",
+      effect: "throw_stored",
+      power: 1.5,
+      desc: "高倍率攻撃。蓄積ダメージが大きいほど威力が大幅上昇する（蓄積ダメージは維持される）"
+    },
+    ability: {
+      name: "状態維持",
+      type: "chisato_passive",
+      desc: "狙われやすくなり、カウンター攻撃力2倍。毎ターンMP20消費でダメージ・状態異常を無効化し蓄積（MP0で蓄積分を被弾）"
+    }
   }
-
 ];
 
 const STAGES = [
@@ -598,7 +646,9 @@ const ACHIEVEMENTS = [
   { id: "ach_yuki_urouro", title: "うろうろ", desc: "ゆきが一度も行動せず、うろうろするだけで戦闘に勝利する", reward: 300, secret: true, check: (s) => !!s.stats.yukiUrouroWin },
   { id: "ach_kokone_tired", title: "ごめん、疲れちゃった…", desc: "ここねが通常攻撃を6回使用して戦線離脱する", reward: 300, secret: true, hideTitle: true, check: (s) => !!s.stats.kokoneTired },
   { id: "ach_kokone_kill", title: "やった！倒せたよ！", desc: "ここねの攻撃で敵にとどめを刺す", reward: 300, secret: true, hideTitle: true, check: (s) => !!s.stats.kokoneKill },
-  { id: "ach_azusa_execute", title: "迅速な処理", desc: "あずさの「実行：処理」で敵を即死させる", reward: 300, secret: true, check: (s) => !!s.stats.azusaExecute }
+  { id: "ach_azusa_execute", title: "迅速な処理", desc: "あずさの「実行：処理」で敵を即死させる", reward: 300, secret: true, check: (s) => !!s.stats.azusaExecute },
+  { id: "ach_chisato_burst", title: "限界突破の代償", desc: "チサトのMPが尽き、蓄積ダメージの反動で戦闘不能になる", reward: 300, secret: true, check: (s) => !!s.stats.chisatoBurstDown },
+  { id: "ach_chisato_throw", title: "溜め込んだ一撃", desc: "蓄積ダメージ1000以上の状態でチサトの「投げつける」を使用する", reward: 300, secret: true, check: (s) => !!s.stats.chisatoMaxThrow }
 ];
 
 // ==========================================

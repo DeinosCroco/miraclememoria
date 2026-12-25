@@ -53,13 +53,13 @@ function loadGame() {
   if (!state.charData) state.charData = {};
   if (!state.items) state.items = { exp_s: 2, exp_m: 0, exp_l: 0 };
   if (state.points === undefined) state.points = 0;
+  if (state.magicFragments === undefined) state.magicFragments = 0;
   if (!state.claimedAchievements) state.claimedAchievements = [];
   if (!state.stats) state.stats = { gachaCount: 0, duetCount: 0 };
   if (!state.clearedTrainDungeons) state.clearedTrainDungeons = [];
   if (state.skipTickets === undefined) state.skipTickets = 5;
   if (!state.notifiedAchievements) {
     state.notifiedAchievements = ACHIEVEMENTS.filter(a => a.check(state)).map(a => a.id);
-  if (state.magicFragments === undefined) state.magicFragments = 0;
   }
 
   INITIAL_CHARA_IDS.forEach(id => {
@@ -68,6 +68,10 @@ function loadGame() {
     }
     ensureCharProgress(id);
   });
+
+  // 再読み込み時にヘッダーの魔導石表示をセーブデータの数値に反映する
+  const gemEl = document.getElementById("gem-count");
+  if (gemEl) gemEl.textContent = state.gems ?? 0;
 }
 
 function showScreen(screenId) {
@@ -363,11 +367,15 @@ function startBattleWithStageObj(st) {
           atkUp: 0,      // 攻撃UP(+30%〜+40%)
           atkDown: 0,    // 攻撃DOWN(-25%)
           defDown: 0,     // 防御DOWN(被ダメ+25%)
-          optimize: 0    // バフの初期化
+          optimize: 0,    // バフの初期化
+          counter: 0,         // カウンター残りT
+          partyInvincible: 0, // 全体維持(5T)残りT
+          mpRegen: 0          // 魔力循環(5T)残りT
         },
         sleepTurns: 0,
         actedCount: 0,
-        normalCount: 0
+        normalCount: 0,
+        storedDmg: 0, // チサトの蓄積ダメージ
       };
     }),
     turnIndex: -1,
@@ -458,6 +466,10 @@ function updateBattleUI() {
     if (u.buffs.dmgCutSelf > 0) tags.push('<span class="tag buff">ダメカット(' + u.buffs.dmgCutSelf + ')</span>');
     if (u.buffs.dmgCutAll > 0) tags.push('<span class="tag buff">全体軽減(' + u.buffs.dmgCutAll + ')</span>');
     if (u.buffs.optimize > 0) tags.push('<span class="tag buff">最適化(' + u.buffs.optimize + ')</span>');
+    if (u.buffs.counter > 0) tags.push('<span class="tag buff">カウンター(' + u.buffs.counter + ')</span>');
+    if (u.buffs.partyInvincible > 0) tags.push('<span class="tag buff">全体維持(' + u.buffs.partyInvincible + ')</span>');
+    if (u.buffs.mpRegen > 0) tags.push('<span class="tag buff">魔力循環(' + u.buffs.mpRegen + ')</span>');
+    if (u.storedDmg > 0) tags.push('<span class="tag debuff">蓄積:' + u.storedDmg + '</span>');
 
     return `<div class="battle-unit ${active} ${dead}" onclick="openUnitDetail(${i})" style="cursor:pointer;">
       <div>${getCharaIcon(u, 44)}</div>
@@ -646,6 +658,17 @@ function executeAction(u, key, target) {
       u.currentMp = Math.min(u.maxMp, u.currentMp + 12);
       u.buffs.shieldOnce = true;
       setLog(`${u.name}は「${u.normal.name}」を構えた！ 次の被ダメージを軽減する！（MP+12）`);
+    } else if (u.normal.type === "swing_counter") {
+      u.currentMp = Math.min(u.maxMp, u.currentMp + 5);
+      u.buffs.counter = 2;
+      const res = calcDamage(u, u.normal.power, target);
+      if (res.evaded) {
+        setLog(`${u.name}の「${u.normal.name}」！ かわされたがカウンター構え(2T)をとった！（MP+5）`);
+      } else {
+        target.currentHp -= res.dmg;
+        const critText = res.isCrit ? "（会心！）" : "";
+        setLog(`${u.name}の「${u.normal.name}」！ ${target.name}に ${res.dmg}ダメージ${critText}＋カウンター(2T)付与！（MP+5）`);
+      }
     } else {
       u.currentMp = Math.min(u.maxMp, u.currentMp + 5);
       const res = calcDamage(u, u.normal.power, target);
@@ -827,6 +850,36 @@ function executeAction(u, key, target) {
         setLog(`${u.name}の「${skill.name}」！ ${target.name}の会心率と会心ダメージが大幅に上昇した(3T)！`);
         break;
       }
+      case "party_invincible": {
+        u.buffs.partyInvincible = skill.turns;
+        setLog(`${u.name}の「${skill.name}」！ 味方全体のダメージを${skill.turns}ターン無効化する！（毎ターンMP10消費）`);
+        break;
+      }
+      case "throw_stored": {
+        const stored = u.storedDmg || 0;
+        if (stored >= 1000) {
+          state.stats.chisatoMaxThrow = true;
+          saveGame();
+        }
+        // 蓄積ダメージ100ごとに倍率+0.5倍上乗せ（最大+5.0倍）
+        const bonusMult = Math.min(5.0, (stored / 100) * 0.5);
+        const totalPower = skill.power + bonusMult;
+        const res = calcDamage(u, totalPower, target);
+
+        if (res.evaded) {
+          setLog(`${u.name}の「${skill.name}」（蓄積${stored}参照）！ しかし ${target.name}にかわされた！`);
+        } else {
+          target.currentHp -= res.dmg;
+          const critText = res.isCrit ? "（会心！）" : "";
+          setLog(`${u.name}の「${skill.name}」（蓄積${stored}参照）！ ${target.name}に ${res.dmg}ダメージ${critText}！`);
+        }
+        break;
+      }
+      case "mp_regen_all": {
+        u.buffs.mpRegen = skill.turns;
+        setLog(`${u.name}＆チサトの魔法重奏「${skill.name}」！ ${skill.turns}ターンの間、毎ターン味方全体のMPを10回復！`);
+        break;
+      }
     }
   }
 
@@ -988,6 +1041,39 @@ function nextTurn() {
 function applyDamageToUnit(unit, rawDmg, logPrefix, attackerEnemy, isCovering = false) {
   let evaded = false;
   let evadeMsg = "";
+
+  // 1. 味方全体の「全体維持（ダメージ無効化）」チェック
+  const hasPartyInv = battle.units.some(a => a.currentHp > 0 && a.buffs.partyInvincible > 0);
+  if (hasPartyInv) {
+    let counterMsg = "";
+    if (unit.buffs.counter > 0 && attackerEnemy && attackerEnemy.currentHp > 0) {
+      const cMult = unit.ability.type === "chisato_passive" ? 2.0 : 1.0;
+      const cDmg = Math.floor(unit.battleAtk * cMult);
+      attackerEnemy.currentHp -= cDmg;
+      if (battle.stage.isDamageChallenge) {
+        battle.totalDamageDealt += cDmg;
+        attackerEnemy.currentHp = attackerEnemy.maxHp;
+      }
+      counterMsg = ` ⚔️ ${unit.name}のカウンター反撃で ${cDmg}ダメージ！`;
+    }
+    return logPrefix + unit.name + "へのダメージは「全体維持」で無効化された！" + counterMsg;
+  }
+
+  // 2. チサトのアビリティ「状態維持」：MPがある限りダメージを無効化し蓄積ダメージへ計上
+  if (unit.ability.type === "chisato_passive" && unit.currentMp > 0) {
+    unit.storedDmg = (unit.storedDmg || 0) + rawDmg;
+    let counterMsg = "";
+    if (unit.buffs.counter > 0 && attackerEnemy && attackerEnemy.currentHp > 0) {
+      const cDmg = Math.floor(unit.battleAtk * 2.0);
+      attackerEnemy.currentHp -= cDmg;
+      if (battle.stage.isDamageChallenge) {
+        battle.totalDamageDealt += cDmg;
+        attackerEnemy.currentHp = attackerEnemy.maxHp;
+      }
+      counterMsg = ` ⚔️ カウンター反撃で ${cDmg}ダメージ！`;
+    }
+    return logPrefix + `${unit.name}は「状態維持」でダメージを無効化！（蓄積: ${unit.storedDmg}）` + counterMsg;
+  }
 
   if (unit.buffs.absEvade > 0) {
     evaded = true;
@@ -1175,7 +1261,7 @@ function enemyTurn() {
             u.currentMp = Math.max(0, u.currentMp - (action.mpDrain || 5));
             extra = `(MP-${action.mpDrain || 5})`;
           }
-          if (action.type === "all_sleep" && u.buffs.doping <= 0 && u.sleepTurns <= 0 && Math.random() < (action.sleepChance || 0.35)) {
+ if (action.type === "all_sleep" && u.buffs.doping <= 0 && u.sleepTurns <= 0 && !(u.ability.type === "chisato_passive" && u.currentMp > 0) && Math.random() < (action.sleepChance || 0.35)) {
             u.sleepTurns = 2;
             extra = "(睡眠付与！)";
           }
@@ -1195,6 +1281,12 @@ function enemyTurn() {
         candidates = currentAliveAllies.filter(u => u.buffs.invisible <= 0);
       }
       if (candidates.length === 0) candidates = currentAliveAllies;
+
+      // チサトのアビリティ「状態維持」：狙われやすくなる（70%の確率でターゲットを引き寄せる）
+      const chisatoTarget = candidates.find(u => u.ability.type === "chisato_passive");
+      if (chisatoTarget && Math.random() < 0.7) {
+        candidates = [chisatoTarget];
+      }
 
       let target = candidates[Math.floor(Math.random() * candidates.length)];
       let coverMsg = "";
@@ -1271,6 +1363,43 @@ function endEnemyTurnCleanup() {
     if (u.buffs.atkDown > 0) u.buffs.atkDown--;
     if (u.buffs.defDown > 0) u.buffs.defDown--;
     if (u.buffs.optimize > 0) u.buffs.optimize--;
+    // 1. 魔法重奏「魔力循環」による全体MP10回復
+    if (u.buffs.mpRegen > 0) {
+      battle.units.forEach(a => {
+        if (a.currentHp > 0) a.currentMp = Math.min(a.maxMp, a.currentMp + 10);
+      });
+      u.buffs.mpRegen--;
+    }
+
+    // 2. スキル1「全体維持」の維持コスト（毎ターンMP10消費）
+    if (u.buffs.partyInvincible > 0) {
+      if (u.currentMp >= 10) {
+        u.currentMp -= 10;
+        u.buffs.partyInvincible--;
+      } else {
+        u.currentMp = 0;
+        u.buffs.partyInvincible = 0;
+      }
+    }
+
+    // 3. アビリティ「状態維持」の維持コスト（毎ターンMP20消費、MP0で蓄積ダメージ受ける）
+    if (u.ability.type === "chisato_passive" && u.currentHp > 0) {
+      if (u.currentMp > 0) {
+        u.currentMp = Math.max(0, u.currentMp - 20);
+        if (u.currentMp === 0 && (u.storedDmg || 0) > 0) {
+          u.currentHp = Math.max(0, u.currentHp - u.storedDmg);
+          if (u.currentHp <= 0) {
+            state.stats.chisatoBurstDown = true;
+            saveGame();
+          }
+          setLog(`${u.name}のMPが尽きた！「状態維持」が解除され蓄積ダメージ ${u.storedDmg} を受けた！`);
+          u.storedDmg = 0;
+        }
+      }
+    }
+
+    if (u.buffs.counter > 0) u.buffs.counter--;
+
   });
 
   battle.turnIndex = -1;
