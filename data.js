@@ -261,7 +261,7 @@ const CHARACTERS = [
       target: "all_allies",
       effect: "mp_regen_all",
       turns: 5,
-      desc: "【チサト編成時】5ターンの間、毎ターン終了時にパーティ全体のMPを10回復（CT:10T）"
+      desc: "【魔法重奏《マギアハルモニア》：チサト / CT10】5ターンの間、毎ターンパーティ全体のMPを10回復"
     }
   },
   {
