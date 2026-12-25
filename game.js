@@ -1394,13 +1394,31 @@ function endEnemyTurnCleanup() {
           }
           setLog(`${u.name}のMPが尽きた！「状態維持」が解除され蓄積ダメージ ${u.storedDmg} を受けた！`);
           u.storedDmg = 0;
+          updateBattleUI();
         }
       }
     }
 
     if (u.buffs.counter > 0) u.buffs.counter--;
-
   });
+
+  // 蓄積ダメージ等で味方が全滅していないかチェック
+  if (battle.units.every(u => u.currentHp <= 0)) {
+    updateBattleUI();
+    setTimeout(() => {
+      if (battle.stage.isDamageChallenge) {
+        finishDamageChallenge(true);
+      } else {
+        alert("全滅してしまった……パーティを見直して再挑戦しよう！");
+        showScreen("screen-home");
+      }
+    }, 1000);
+    return;
+  }
+
+  battle.turnIndex = -1;
+  nextTurn();
+}
 
   battle.turnIndex = -1;
   nextTurn();
