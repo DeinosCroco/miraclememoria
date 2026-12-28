@@ -144,6 +144,7 @@ const CHARACTERS = [
     emoji: "❤️",
     image: "images/inaba.png",
     isGacha: true,
+    unlockStage: 3, // ← 第3話クリア以降にガチャ・交換所へ登場
     hp: 115,
     mp: 65,
     atk: 24,
@@ -223,6 +224,7 @@ const CHARACTERS = [
     emoji: "💛",
     image: "images/kokone.png",
     isGacha: true,
+    unlockStage: 4, // ← 第4話クリア以降にガチャ・交換所へ登場
     hp: 95,
     mp: 100,
     atk: 15,
@@ -306,6 +308,7 @@ const CHARACTERS = [
     emoji: "💚",
     image: "images/chisato.png",
     isGacha: true,
+    unlockStage: 4, // ← 第4話クリア以降にガチャ・交換所へ登場
     hp: 160,
     mp: 100,
     atk: 26,
@@ -336,6 +339,109 @@ const CHARACTERS = [
       name: "状態維持",
       type: "chisato_passive",
       desc: "狙われやすくなり、カウンター攻撃力2倍。毎ターンMP20消費でダメージ・状態異常を無効化し蓄積（MP0で蓄積分を被弾）"
+    }
+  },
+  {
+    id: "c010",
+    name: "ゆうひ",
+    rarity: "SSR",
+    emoji: "🧡",
+    image: "images/yuuhi.png",
+    isGacha: true,
+    unlockStage: 5, // ← 第5話クリア以降にガチャ・交換所へ登場
+    hp: 118,
+    mp: 75,
+    atk: 29,
+    crit: 15,
+    normal: {
+      name: "剃刀",
+      type: "razor_rift",
+      power: 1.1,
+      turns: 1,
+      desc: "中倍率攻撃＋敵に裂け目(1T)を付与（MP+5）"
+    },
+    skill1: {
+      name: "空間切断",
+      mpCost: 22,
+      target: "enemy",
+      effect: "space_cut_single",
+      power: 1.8,
+      turns: 3,
+      desc: "高倍率単体攻撃＋敵に裂け目(3T)を付与"
+    },
+    skill2: {
+      name: "空間断裂",
+      mpCost: 25,
+      target: "all_enemies",
+      effect: "space_cut_all",
+      power: 1.1,
+      turns: 1,
+      desc: "中倍率全体攻撃＋敵全体に裂け目(1T)を付与"
+    },
+    ability: {
+      name: "空間を裂く刃物",
+      type: "yuuhi_passive",
+      desc: "裂け目状態の敵に対してダメージ+35%＆ダメージカット貫通"
+    },
+    duetSkill: {
+      name: "亜空間トラップ",
+      partnerId: "c004",
+      mpCost: 20,
+      cooldown: 10,
+      target: "ally",
+      effect: "rose_armor_ally",
+      turns: 3,
+      desc: "【魔法重奏《マギアハルモニア》：マナ / CT10】任意の味方1人を薔薇の鎧(3T)状態にする（被弾時に反撃ダメージ）"
+    }
+  },
+  {
+    id: "c011",
+    name: "ミスミー",
+    rarity: "SSR",
+    emoji: "🖤",
+    image: "images/misumi.png",
+    isGacha: true,
+    unlockStage: 4,
+    hp: 135,
+    mp: 80,
+    atk: 25,
+    crit: 12,
+    normal: {
+      name: "B面",
+      type: "attack",
+      power: 1.15,
+      desc: "ハンマーのB面で攻撃する中倍率単体攻撃（MP+5）"
+    },
+    skill1: {
+      name: "A面(敵)",
+      mpCost: 16,
+      target: "enemy",
+      effect: "hammer_a_enemy",
+      turns: 3,
+      desc: "ダメージを与えず、敵1体に攻撃DOWNまたは被ダメUP(3T)を付与"
+    },
+    skill2: {
+      name: "A面(味方)",
+      mpCost: 18,
+      target: "ally",
+      effect: "hammer_a_ally",
+      turns: 3,
+      desc: "ダメージを与えず、叩いた味方に応じた特殊効果を発動（ゆきは完全ランダム）"
+    },
+    ability: {
+      name: "ブロウアップ",
+      type: "misumi_stun",
+      desc: "通常攻撃（B面）が命中した時、35%の確率で対象をスタン(1T行動不能)させる"
+    },
+    duetSkill: {
+      name: "解なき問",
+      partnerId: "c001",
+      mpCost: 20,
+      cooldown: 10,
+      target: "enemy",
+      effect: "lost_in_thought",
+      turns: 1,
+      desc: "【魔法重奏《マギアハルモニア》：わかな / CT10】敵1体を「迷い」(1T：行動不能＋被ダメージ1.4倍)状態にする"
     }
   }
 ];
@@ -648,7 +754,43 @@ const ACHIEVEMENTS = [
   { id: "ach_kokone_kill", title: "やった！倒せたよ！", desc: "ここねの攻撃で敵にとどめを刺す", reward: 300, secret: true, hideTitle: true, check: (s) => !!s.stats.kokoneKill },
   { id: "ach_azusa_execute", title: "迅速な処理", desc: "あずさの「実行：処理」で敵を即死させる", reward: 300, secret: true, check: (s) => !!s.stats.azusaExecute },
   { id: "ach_chisato_burst", title: "限界突破の代償", desc: "チサトのMPが尽き、蓄積ダメージの反動で戦闘不能になる", reward: 300, secret: true, check: (s) => !!s.stats.chisatoBurstDown },
-  { id: "ach_chisato_throw", title: "溜め込んだ一撃", desc: "蓄積ダメージ1000以上の状態でチサトの「投げつける」を使用する", reward: 300, secret: true, check: (s) => !!s.stats.chisatoMaxThrow }
+  { id: "ach_chisato_throw", title: "溜め込んだ一撃", desc: "蓄積ダメージ1000以上の状態でチサトの「投げつける」を使用する", reward: 300, secret: true, check: (s) => !!s.stats.chisatoMaxThrow },
+  { id: "ach_yuuhi_rift_kill", title: "次元の残響", desc: "「裂け目」の継続ダメージで敵にとどめを刺す", reward: 300, secret: true, check: (s) => !!s.stats.yuuhiRiftKill },
+  { id: "ach_yuuhi_rose_kill", title: "棘の返礼", desc: "「薔薇の鎧」の反撃ダメージで敵にとどめを刺す", reward: 300, secret: true, check: (s) => !!s.stats.yuuhiRoseKill },
+  {
+    id: "ach_miraiyoumaker",
+    title: "ミライユメイカー",
+    desc: "11人の魔法少女（c001〜c011）をすべて仲間にする",
+    reward: 1000,
+    check: (s) => ["c001","c002","c003","c004","c005","c006","c007","c008","c009","c010","c011"].every(id => (s.ownedIds || []).includes(id))
+  },
+  {
+    id: "ach_misumi_stun",
+    title: "心揺さぶる一撃",
+    desc: "ミスミーの「ブロウアップ」で敵をスタンさせる",
+    reward: 300,
+    secret: true,
+    check: (s) => !!s.stats.misumiStun
+  },
+  {
+    id: "ach_misumi_a_ally",
+    title: "助けてくださぁい！！！",
+    desc: "ミスミーが「A面(味方)」で味方を叩く",
+    reward: 200,
+    secret: true,
+    hideTitle: true,
+    check: (s) => !!s.stats.misumiHitAlly
+  },
+  { id: "ach_misumi_c001", title: "下がって！", desc: "ミスミーが「A面(味方)」でわかなを叩く", reward: 200, secret: true, hideTitle: true, check: (s) => !!(s.stats.misumiHitTargets && s.stats.misumiHitTargets.c001) },
+  { id: "ach_misumi_c002", title: "叩ケ！", desc: "ミスミーが「A面(味方)」でメイリンを叩く", reward: 200, secret: true, hideTitle: true, check: (s) => !!(s.stats.misumiHitTargets && s.stats.misumiHitTargets.c002) },
+  { id: "ach_misumi_c003", title: "なんで叩くの😭", desc: "ミスミーが「A面(味方)」でももこを叩く", reward: 200, secret: true, hideTitle: true, check: (s) => !!(s.stats.misumiHitTargets && s.stats.misumiHitTargets.c003) },
+  { id: "ach_misumi_c004", title: "かわいくなーれ！", desc: "ミスミーが「A面(味方)」でマナを叩く", reward: 200, secret: true, hideTitle: true, check: (s) => !!(s.stats.misumiHitTargets && s.stats.misumiHitTargets.c004) },
+  { id: "ach_misumi_c005", title: "私が導いてやるぞ！", desc: "ミスミーが「A面(味方)」でイナバを叩く", reward: 200, secret: true, hideTitle: true, check: (s) => !!(s.stats.misumiHitTargets && s.stats.misumiHitTargets.c005) },
+  { id: "ach_misumi_c007", title: "ひゃぁっ…！", desc: "ミスミーが「A面(味方)」でここねを叩く", reward: 200, secret: true, hideTitle: true, check: (s) => !!(s.stats.misumiHitTargets && s.stats.misumiHitTargets.c007) },
+  { id: "ach_misumi_c008", title: "私がなんとかします", desc: "ミスミーが「A面(味方)」であずさを叩く", reward: 200, secret: true, hideTitle: true, check: (s) => !!(s.stats.misumiHitTargets && s.stats.misumiHitTargets.c008) },
+  { id: "ach_misumi_c009", title: "攻撃は私が引き付けます", desc: "ミスミーが「A面(味方)」でチサトを叩く", reward: 200, secret: true, hideTitle: true, check: (s) => !!(s.stats.misumiHitTargets && s.stats.misumiHitTargets.c009) },
+  { id: "ach_misumi_c010", title: "切り刻むッ！", desc: "ミスミーが「A面(味方)」でゆうひを叩く", reward: 200, secret: true, hideTitle: true, check: (s) => !!(s.stats.misumiHitTargets && s.stats.misumiHitTargets.c010) },
+  { id: "ach_misumi_c006", title: "それ、借りるね", desc: "ミスミーが「A面(味方)」でゆきを叩く", reward: 200, secret: true, hideTitle: true, check: (s) => !!(s.stats.misumiHitTargets && s.stats.misumiHitTargets.c006) }
 ];
 
 // ==========================================

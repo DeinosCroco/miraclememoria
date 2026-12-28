@@ -324,6 +324,10 @@ function startBattleWithStageObj(st) {
       summonTurns: 0,
       atkDownTurns: 0,   // 敵の攻撃ダウン残りT
       vulnTurns: 0,      // 敵の被ダメージUP残りT
+      riftTurns: 0, // 裂け目の残りターン
+      riftDmg: 0,   // 裂け目の毎ターンダメージ量
+      lostTurns: 0, // 迷い状態（行動不能＋被ダメUP）
+      stunTurns: 0, // スタン状態（1T行動不能）
       actionStep: 0,
       isCharging: false,
       nextAction: pickNextEnemyAction(e, 0)
@@ -370,7 +374,12 @@ function startBattleWithStageObj(st) {
           optimize: 0,    // バフの初期化
           counter: 0,         // カウンター残りT
           partyInvincible: 0, // 全体維持(5T)残りT
-          mpRegen: 0          // 魔力循環(5T)残りT
+          mpRegen: 0,          // 魔力循環(5T)残りT
+          roseArmor: 0,    // 薔薇の鎧の残りターン
+          roseArmorAtk: 0,
+          evadeUp: 0,      // 回避上昇（わかな効果）
+          critSmallUp: 0,  // クリティカル小UP（あずさ効果）
+          statusImmune: 0,  // 状態異常無効（チサト効果）
         },
         sleepTurns: 0,
         actedCount: 0,
@@ -426,6 +435,9 @@ function updateBattleUI() {
     if (e.charmTurns > 0) eTags.push(`<span class="tag debuff">幻惑(${e.charmTurns})</span>`);
     if (e.atkDownTurns > 0) eTags.push(`<span class="tag debuff">攻撃DOWN(${e.atkDownTurns})</span>`);
     if (e.vulnTurns > 0) eTags.push(`<span class="tag debuff">被ダメUP(${e.vulnTurns})</span>`);
+    if (e.riftTurns > 0) eTags.push(`<span class="tag debuff">裂け目(${e.riftTurns})</span>`);
+    if (e.lostTurns > 0) eTags.push(`<span class="tag debuff">迷い(${e.lostTurns})</span>`);
+    if (e.stunTurns > 0) eTags.push(`<span class="tag debuff">スタン(${e.stunTurns})</span>`);
 
     const hpAreaHtml = battle.stage.isDamageChallenge
       ? `<div style="background:#fff0f7; border:1px solid #ff7eb3; border-radius:8px; padding:4px; margin-top:4px; font-weight:bold; color:#db2777;">
@@ -470,6 +482,11 @@ function updateBattleUI() {
     if (u.buffs.partyInvincible > 0) tags.push('<span class="tag buff">全体維持(' + u.buffs.partyInvincible + ')</span>');
     if (u.buffs.mpRegen > 0) tags.push('<span class="tag buff">魔力循環(' + u.buffs.mpRegen + ')</span>');
     if (u.storedDmg > 0) tags.push('<span class="tag debuff">蓄積:' + u.storedDmg + '</span>');
+    if (u.buffs.mpRegen > 0) tags.push('<span class="tag buff">魔力循環(' + u.buffs.mpRegen + ')</span>');
+    if (u.buffs.roseArmor > 0) tags.push('<span class="tag buff">薔薇の鎧(' + u.buffs.roseArmor + ')</span>');
+    if (u.buffs.evadeUp > 0) tags.push('<span class="tag buff">回避UP(' + u.buffs.evadeUp + ')</span>');
+    if (u.buffs.critSmallUp > 0) tags.push('<span class="tag buff">会心小UP(' + u.buffs.critSmallUp + ')</span>');
+    if (u.buffs.statusImmune > 0) tags.push('<span class="tag buff">状態異常無効(' + u.buffs.statusImmune + ')</span>');
 
     return `<div class="battle-unit ${active} ${dead}" onclick="openUnitDetail(${i})" style="cursor:pointer;">
       <div>${getCharaIcon(u, 44)}</div>
@@ -626,6 +643,15 @@ function calcDamage(attacker, power, targetEnemy) {
   if (targetEnemy && targetEnemy.vulnTurns > 0) {
     dmg = Math.floor(dmg * 1.3);
   }
+  if (targetEnemy && targetEnemy.lostTurns > 0) {
+    dmg = Math.floor(dmg * 1.4);
+  }
+
+  // ゆうひのアビリティ「空間を裂く刃物」：裂け目状態の敵にダメージ+35%
+  const isYuuhiRiftBonus = attacker.ability.type === "yuuhi_passive" && targetEnemy && targetEnemy.riftTurns > 0;
+  if (isYuuhiRiftBonus) {
+    dmg = Math.floor(dmg * 1.35);
+  }
 
   // あずさのアビリティ「効率的な処理」：敵の失ったHP割合に応じて最大+50%ダメージ
   if (attacker.ability.type === "azusa_passive" && targetEnemy && targetEnemy.maxHp > 0 && !battle.stage.isDamageChallenge) {
@@ -633,14 +659,14 @@ function calcDamage(attacker, power, targetEnemy) {
     dmg = Math.floor(dmg * (1 + lostRatio * 0.5));
   }
 
-  // 会心率・会心ダメージ計算（最適化バフがあれば会心率+40%・会心倍率2.2倍）
-  const bonusCrit = attacker.buffs.optimize > 0 ? 40 : 0;
+  // 会心率・会心ダメージ計算
+  const bonusCrit = (attacker.buffs.optimize > 0 ? 40 : 0) + (attacker.buffs.critSmallUp > 0 ? 15 : 0);
   const critMult = attacker.buffs.optimize > 0 ? 2.2 : 1.5;
   const isCrit = Math.random() * 100 < (attacker.battleCrit + bonusCrit);
   if (isCrit) dmg = Math.floor(dmg * critMult);
 
-  // 敵のダメージカット適用
-  if (targetEnemy && targetEnemy.dmgCut > 0) {
+  // 敵のダメージカット適用（ゆうひが裂け目状態の敵を攻撃する場合は貫通する！）
+  if (targetEnemy && targetEnemy.dmgCut > 0 && !isYuuhiRiftBonus) {
     dmg = Math.floor(dmg * (1 - targetEnemy.dmgCut));
   }
 
@@ -669,6 +695,18 @@ function executeAction(u, key, target) {
         const critText = res.isCrit ? "（会心！）" : "";
         setLog(`${u.name}の「${u.normal.name}」！ ${target.name}に ${res.dmg}ダメージ${critText}＋カウンター(2T)付与！（MP+5）`);
       }
+    } else if (u.normal.type === "razor_rift") {
+      u.currentMp = Math.min(u.maxMp, u.currentMp + 5);
+      const res = calcDamage(u, u.normal.power, target);
+      if (res.evaded) {
+        setLog(`${u.name}の「${u.normal.name}」！ しかし ${target.name}にかわされた！（MP+5）`);
+      } else {
+        target.currentHp -= res.dmg;
+        target.riftTurns = Math.max(target.riftTurns || 0, u.normal.turns || 1);
+        target.riftDmg = 60 + Math.floor(u.battleAtk * 1.2);
+        const critText = res.isCrit ? "（会心！）" : "";
+        setLog(`${u.name}の「${u.normal.name}」！ ${target.name}に ${res.dmg}ダメージ${critText}＆裂け目(1T)を付与！（MP+5）`);
+      }
     } else {
       u.currentMp = Math.min(u.maxMp, u.currentMp + 5);
       const res = calcDamage(u, u.normal.power, target);
@@ -677,7 +715,14 @@ function executeAction(u, key, target) {
       } else {
         target.currentHp -= res.dmg;
         const critText = res.isCrit ? "（会心！）" : "";
-        setLog(`${u.name}の「${u.normal.name}」！ ${target.name}に ${res.dmg}ダメージ${critText}！（MP+5）`);
+        let stunText = "";
+        if (u.ability.type === "misumi_stun" && target.currentHp > 0 && Math.random() < 0.35) {
+          target.stunTurns = 1;
+          state.stats.misumiStun = true;
+          saveGame();
+          stunText = " 💫ブロウアップ発動！対象をスタンさせた(1T)！";
+        }
+        setLog(`${u.name}の「${u.normal.name}」！ ${target.name}に ${res.dmg}ダメージ${critText}！（MP+5）${stunText}`);
       }
     }
 
@@ -882,6 +927,147 @@ function executeAction(u, key, target) {
         setLog(`💞魔法重奏《マギアハルモニア》「${skill.name}」！ ${skill.turns}ターンの間、毎ターン味方全体のMPを10回復！`);
         break;
       }
+      case "space_cut_single": {
+        const res = calcDamage(u, skill.power, target);
+        if (res.evaded) {
+          setLog(`${u.name}の「${skill.name}」！ しかし ${target.name}にかわされた！`);
+        } else {
+          target.currentHp -= res.dmg;
+          target.riftTurns = Math.max(target.riftTurns || 0, skill.turns || 3);
+          target.riftDmg = 60 + Math.floor(u.battleAtk * 1.2);
+          const critText = res.isCrit ? "（会心！）" : "";
+          setLog(`${u.name}の「${skill.name}」！ ${target.name}に ${res.dmg}ダメージ${critText}＆裂け目(3T)を付与！`);
+        }
+        break;
+      }
+      case "space_cut_all": {
+        let msgs = [`${u.name}の「${skill.name}」！`];
+        battle.enemies.forEach(e => {
+          if (e.currentHp > 0) {
+            const res = calcDamage(u, skill.power, e);
+            if (res.evaded) {
+              msgs.push(`${e.name}にかわされた`);
+            } else {
+              e.currentHp -= res.dmg;
+              e.riftTurns = Math.max(e.riftTurns || 0, skill.turns || 1);
+              e.riftDmg = 60 + Math.floor(u.battleAtk * 1.2);
+              const critText = res.isCrit ? "（会心！）" : "";
+              msgs.push(`${e.name}に${res.dmg}${critText}＋裂け目`);
+            }
+          }
+        });
+        setLog(msgs.join(" "));
+        break;
+      }
+      case "rose_armor_ally": {
+        target.buffs.roseArmor = skill.turns || 3;
+        target.buffs.roseArmorAtk = u.battleAtk;
+        u.duetCd = skill.cooldown || skill.cd || 10;
+        state.stats.duetCount = (state.stats.duetCount || 0) + 1;
+        setLog(`💞魔法重奏《マギアハルモニア》「${skill.name}」！ ${target.name}に薔薇の鎧(3T)を付与した！`);
+        break;
+      }
+      case "hammer_a_enemy": {
+        if (Math.random() < 0.5) {
+          target.atkDownTurns = skill.turns || 3;
+          setLog(`${u.name}の「${skill.name}」！ ハンマーのA面で叩き、${target.name}の攻撃力を低下させた(3T)！`);
+        } else {
+          target.vulnTurns = skill.turns || 3;
+          setLog(`${u.name}の「${skill.name}」！ ハンマーのA面で叩き、${target.name}に被ダメージUP(3T)を付与した！`);
+        }
+        break;
+      }
+      case "hammer_a_ally": {
+        state.stats.misumiHitAlly = true;
+        if (!state.stats.misumiHitTargets) state.stats.misumiHitTargets = {};
+        state.stats.misumiHitTargets[target.id] = true;
+        saveGame();
+
+        const effectPool = ["c001", "c002", "c003", "c004", "c005", "c007", "c008", "c009", "c010", "other"];
+        const resolvedId = target.id === "c006"
+          ? effectPool[Math.floor(Math.random() * effectPool.length)]
+          : target.id;
+        const yukiPrefix = target.id === "c006" ? "【ゆきランダム発動】" : "";
+        const aliveEnemies = battle.enemies.filter(e => e.currentHp > 0);
+
+        switch (resolvedId) {
+          case "c001": // わかな：味方全体回避上昇
+            battle.units.forEach(a => { if (a.currentHp > 0) a.buffs.evadeUp = 3; });
+            setLog(`${u.name}が${target.name}をA面で叩いた！ ${yukiPrefix}味方全体の回避率が上昇した(3T)！`);
+            break;
+          case "c002": { // メイリン：高倍率単体攻撃発生
+            const eTarget = aliveEnemies[Math.floor(Math.random() * aliveEnemies.length)];
+            if (eTarget) {
+              const res = calcDamage(u, 2.2, eTarget);
+              eTarget.currentHp -= res.dmg;
+              const critText = res.isCrit ? "（会心！）" : "";
+              setLog(`${u.name}が${target.name}をA面で叩いた！ ${yukiPrefix}跳ね返った衝撃で${eTarget.name}に ${res.dmg}ダメージ${critText}！`);
+            }
+            break;
+          }
+          case "c003": // ももこ：敵全体命中低下（認識不可）
+            aliveEnemies.forEach(e => { e.blindTurns = Math.max(e.blindTurns || 0, 2); });
+            setLog(`${u.name}が${target.name}をA面で叩いた！ ${yukiPrefix}敵全体の命中率が大きく低下した(2T)！`);
+            break;
+          case "c004": // マナ：敵全体攻撃力低下
+            aliveEnemies.forEach(e => { e.atkDownTurns = Math.max(e.atkDownTurns || 0, 3); });
+            setLog(`${u.name}が${target.name}をA面で叩いた！ ${yukiPrefix}敵全体の攻撃力が低下した(3T)！`);
+            break;
+          case "c005": { // イナバ：幻影による追撃
+            let msgs = [`${u.name}が${target.name}をA面で叩いた！ ${yukiPrefix}幻影が出現して追撃！`];
+            aliveEnemies.forEach(e => {
+              const res = calcDamage(u, 0.95, e);
+              e.currentHp -= res.dmg;
+              if (Math.random() < 0.4) e.confuseTurns = Math.max(e.confuseTurns || 0, 2);
+              msgs.push(`${e.name}に${res.dmg}ダメージ`);
+            });
+            setLog(msgs.join(" "));
+            break;
+          }
+          case "c007": // ここね：味方全体MP5回復
+            battle.units.forEach(a => {
+              if (a.currentHp > 0) a.currentMp = Math.min(a.maxMp, a.currentMp + 5);
+            });
+            setLog(`${u.name}が${target.name}をA面で叩いた！ ${yukiPrefix}味方全体のMPが5回復した！`);
+            break;
+          case "c008": // あずさ：味方全体クリティカル小UP
+            battle.units.forEach(a => { if (a.currentHp > 0) a.buffs.critSmallUp = 3; });
+            setLog(`${u.name}が${target.name}をA面で叩いた！ ${yukiPrefix}味方全体のクリティカル率が少し上昇した(3T)！`);
+            break;
+          case "c009": // チサト：味方全体状態異常無効
+            battle.units.forEach(a => { if (a.currentHp > 0) a.buffs.statusImmune = 3; });
+            setLog(`${u.name}が${target.name}をA面で叩いた！ ${yukiPrefix}味方全体に状態異常無効(3T)を付与した！`);
+            break;
+          case "c010": { // ゆうひ：中倍率全体攻撃発生＋裂け目
+            let msgs = [`${u.name}が${target.name}をA面で叩いた！ ${yukiPrefix}空間が歪み全体攻撃が発生！`];
+            aliveEnemies.forEach(e => {
+              const res = calcDamage(u, 1.15, e);
+              e.currentHp -= res.dmg;
+              e.riftTurns = Math.max(e.riftTurns || 0, 1);
+              e.riftDmg = 60 + Math.floor(u.battleAtk * 1.2);
+              msgs.push(`${e.name}に${res.dmg}ダメージ＋裂け目`);
+            });
+            setLog(msgs.join(" "));
+            break;
+          }
+          default: // その他（ミスミー自身など）：味方全体攻撃力UP
+            battle.units.forEach(a => { if (a.currentHp > 0) a.buffs.atkUp = 3; });
+            setLog(`${u.name}が${target.name}をA面で叩いた！ ${yukiPrefix}味方全体の攻撃力が上昇した(3T)！`);
+            break;
+        }
+
+        if (u.ability.type === "misumi_passive") {
+          u.currentMp = Math.min(u.maxMp, u.currentMp + 8);
+        }
+        break;
+      }
+      case "lost_in_thought": {
+        target.lostTurns = skill.turns || 1;
+        u.duetCd = skill.cooldown || skill.cd || 10;
+        state.stats.duetCount = (state.stats.duetCount || 0) + 1;
+        setLog(`💞魔法重奏《マギアハルモニア》「${skill.name}」！ ${target.name}は深い「迷い」に陥った（1T行動不能＋被ダメージ1.4倍）！`);
+        break;
+      }
     }
   }
 
@@ -911,6 +1097,13 @@ function executeAction(u, key, target) {
       saveGame();
     }
   }
+
+  if (riftLogs.length > 0) {
+    setLog(riftLogs.join(" "));
+  }
+  updateBattleUI();
+
+  if (checkStageClear()) return;
 
   updateBattleUI();
 
@@ -949,18 +1142,33 @@ function checkStageClear() {
         return;
       }
 
-      const isFirstStage5Clear = !battle.stage.isEventStage && battle.stage.id === 5 && (state.clearedStage || 0) < 5;
+      const prevCleared = state.clearedStage || 0;
+      const isFirstStage3Clear = !battle.stage.isEventStage && battle.stage.id === 3 && prevCleared < 3;
+      const isFirstStage4Clear = !battle.stage.isEventStage && battle.stage.id === 4 && prevCleared < 4;
+      const isFirstStage5Clear = !battle.stage.isEventStage && battle.stage.id === 5 && prevCleared < 5;
 
       state.gems += battle.stage.reward;
       if (!battle.stage.isEventStage && battle.stage.id > state.clearedStage) {
         state.clearedStage = battle.stage.id;
       }
 
-      if (isFirstStage5Clear) {
+      if (isFirstStage3Clear) {
         alert(
           `ステージクリア！ 魔導石 💎${battle.stage.reward} を獲得！\n\n` +
           `🎉【新キャラ解放】🎉\n` +
-          `ガチャ＆交換所に新キャラ「🩶 あずさ」が追加されました！`
+          `ガチャ＆交換所に新キャラ「❤️ イナバ」が追加されました！`
+        );
+      } else if (isFirstStage4Clear) {
+        alert(
+          `ステージクリア！ 魔導石 💎${battle.stage.reward} を獲得！\n\n` +
+          `🎉【新キャラ解放】🎉\n` +
+          `ガチャ＆交換所に新キャラ「💛 ここね」「💚 チサト」「🖤 ミスミー」が追加されました！`
+        );
+      } else if (isFirstStage5Clear) {
+        alert(
+          `ステージクリア！ 魔導石 💎${battle.stage.reward} を獲得！\n\n` +
+          `🎉【新キャラ解放】🎉\n` +
+          `ガチャ＆交換所に新キャラ「🩶 あずさ」「🧡 ゆうひ」が追加されました！`
         );
       } else {
         alert(`ステージクリア！ 魔導石 💎${battle.stage.reward} を獲得！`);
@@ -1044,6 +1252,24 @@ function applyDamageToUnit(unit, rawDmg, logPrefix, attackerEnemy, isCovering = 
   let evaded = false;
   let evadeMsg = "";
 
+  // 薔薇の鎧（被弾時反射ダメージ）ヘルパー
+  const triggerRoseArmor = () => {
+    if (unit.buffs.roseArmor > 0 && attackerEnemy && attackerEnemy.currentHp > 0) {
+      const baseAtk = unit.buffs.roseArmorAtk || unit.battleAtk;
+      const roseDmg = Math.floor(baseAtk * 2.5);
+      attackerEnemy.currentHp -= roseDmg;
+      if (battle.stage.isDamageChallenge) {
+        battle.totalDamageDealt += roseDmg;
+        attackerEnemy.currentHp = attackerEnemy.maxHp;
+      } else if (attackerEnemy.currentHp <= 0) {
+        state.stats.yuuhiRoseKill = true;
+        saveGame();
+      }
+      return ` 🌹薔薇の鎧が牙を剥き ${attackerEnemy.name}に ${roseDmg}ダメージ！`;
+    }
+    return "";
+  };
+
   // 1. 味方全体の「全体維持（ダメージ無効化）」チェック
   const hasPartyInv = battle.units.some(a => a.currentHp > 0 && a.buffs.partyInvincible > 0);
   if (hasPartyInv) {
@@ -1058,7 +1284,7 @@ function applyDamageToUnit(unit, rawDmg, logPrefix, attackerEnemy, isCovering = 
       }
       counterMsg = ` ⚔️ ${unit.name}のカウンター反撃で ${cDmg}ダメージ！`;
     }
-    return logPrefix + unit.name + "へのダメージは「全体維持」で無効化された！" + counterMsg;
+    return logPrefix + unit.name + "へのダメージは「全体維持」で無効化された！" + counterMsg + triggerRoseArmor();
   }
 
   // 2. チサトのアビリティ「状態維持」：MPがある限りダメージを無効化し蓄積ダメージへ計上
@@ -1074,14 +1300,16 @@ function applyDamageToUnit(unit, rawDmg, logPrefix, attackerEnemy, isCovering = 
       }
       counterMsg = ` ⚔️ カウンター反撃で ${cDmg}ダメージ！`;
     }
-    return logPrefix + `${unit.name}は「状態維持」でダメージを無効化！（蓄積: ${unit.storedDmg}）` + counterMsg;
+    return logPrefix + `${unit.name}は「状態維持」でダメージを無効化！（蓄積: ${unit.storedDmg}）` + counterMsg + triggerRoseArmor();
   }
 
   if (unit.buffs.absEvade > 0) {
     evaded = true;
     evadeMsg = logPrefix + unit.name + "は絶対回避で攻撃をかわした！";
-  } else if (attackerEnemy && attackerEnemy.blindTurns > 0 && Math.random() < 0.45) {
+  } else if (unit.buffs.evadeUp > 0 && Math.random() < 0.35) {
     evaded = true;
+    evadeMsg = logPrefix + unit.name + "は軽やかに攻撃をかわした！";
+  } else if (attackerEnemy && attackerEnemy.blindTurns > 0 && Math.random() < 0.45) {
     evadeMsg = logPrefix + "敵は認識不可で攻撃を外した！";
   }
 
@@ -1109,7 +1337,7 @@ function applyDamageToUnit(unit, rawDmg, logPrefix, attackerEnemy, isCovering = 
   if (unit.buffs.dmgCutAll > 0) dmg = Math.floor(dmg * 0.65);
 
   unit.currentHp -= dmg;
-  return logPrefix + unit.name + "に " + dmg + " のダメージ！";
+  return logPrefix + unit.name + "に " + dmg + " のダメージ！" + counterText + triggerRoseArmor();
 }
 
 function enemyTurn() {
@@ -1120,6 +1348,22 @@ function enemyTurn() {
   let enemyIdx = 0;
 
   function processNextEnemy() {
+    // 迷い状態（行動不能）チェック
+    if (enemy.lostTurns > 0) {
+      setLog(`${enemy.name}は「迷い」に囚われて動けない！`);
+      updateBattleUI();
+      setTimeout(processNextEnemy, 850);
+      return;
+    }
+
+    // スタン状態（行動不能）チェック
+    if (enemy.stunTurns > 0) {
+      setLog(`${enemy.name}はスタンしていて動けない！`);
+      updateBattleUI();
+      setTimeout(processNextEnemy, 850);
+      return;
+    }
+
     // 全ての敵が行動し終えたら終了判定へ
     if (enemyIdx >= aliveEnemies.length) {
       if (battle.units.every(u => u.currentHp <= 0)) {
@@ -1263,7 +1507,7 @@ function enemyTurn() {
             u.currentMp = Math.max(0, u.currentMp - (action.mpDrain || 5));
             extra = `(MP-${action.mpDrain || 5})`;
           }
- if (action.type === "all_sleep" && u.buffs.doping <= 0 && u.sleepTurns <= 0 && !(u.ability.type === "chisato_passive" && u.currentMp > 0) && Math.random() < (action.sleepChance || 0.35)) {
+if (action.type === "all_sleep" && u.buffs.doping <= 0 && u.buffs.statusImmune <= 0 && u.sleepTurns <= 0 && !(u.ability.type === "chisato_passive" && u.currentMp > 0) && Math.random() < (action.sleepChance || 0.35)) {
             u.sleepTurns = 2;
             extra = "(睡眠付与！)";
           }
@@ -1341,13 +1585,30 @@ function enemyTurn() {
 function endEnemyTurnCleanup() {
   battle.turnCount = (battle.turnCount || 1) + 1;
 
+  let riftLogs = [];
   battle.enemies.forEach(e => {
+    if (e.currentHp > 0 && e.riftTurns > 0) {
+      const slipDmg = e.riftDmg || 80;
+      e.currentHp -= slipDmg;
+      if (battle.stage.isDamageChallenge) {
+        battle.totalDamageDealt += slipDmg;
+        e.currentHp = e.maxHp;
+      } else if (e.currentHp <= 0) {
+        state.stats.yuuhiRiftKill = true;
+        saveGame();
+      }
+      e.riftTurns--;
+      riftLogs.push(`🩸 裂け目が ${e.name} を切り裂き ${slipDmg}ダメージ！`);
+    }
+
     if (e.summonTurns > 0) e.summonTurns--;
     if (e.blindTurns > 0) e.blindTurns--;
     if (e.confuseTurns > 0) e.confuseTurns--;
     if (e.charmTurns > 0) e.charmTurns--;
     if (e.atkDownTurns > 0) e.atkDownTurns--;
     if (e.vulnTurns > 0) e.vulnTurns--;
+    if (e.lostTurns > 0) e.lostTurns--;
+    if (e.stunTurns > 0) e.stunTurns--;
     e.actionStep = (e.actionStep || 0) + 1;
     e.nextAction = pickNextEnemyAction(e, e.actionStep);
   });
@@ -1365,6 +1626,10 @@ function endEnemyTurnCleanup() {
     if (u.buffs.atkDown > 0) u.buffs.atkDown--;
     if (u.buffs.defDown > 0) u.buffs.defDown--;
     if (u.buffs.optimize > 0) u.buffs.optimize--;
+    if (u.buffs.roseArmor > 0) u.buffs.roseArmor--;
+    if (u.buffs.evadeUp > 0) u.buffs.evadeUp--;
+    if (u.buffs.critSmallUp > 0) u.buffs.critSmallUp--;
+    if (u.buffs.statusImmune > 0) u.buffs.statusImmune--;
 
     // 1. 魔法重奏「魔力循環」による全体MP10回復
     if (u.buffs.mpRegen > 0) {
@@ -1575,7 +1840,7 @@ function renderShopScreen() {
   const remainAds = getRemainingAdCount();
   const adRemainEl = document.getElementById("ad-gem-remain");
   const adBtnEl = document.getElementById("btn-watch-ad");
-  if (adRemainEl) adRemainEl.textContent = `本日の残り回数：あと ${remainAds} / 3 回（1回 💎100）`;
+  if (adRemainEl) adRemainEl.textContent = `本日の残り回数：あと ${remainAds} / 3 回（1回 💎500）`;
   if (adBtnEl) adBtnEl.disabled = remainAds <= 0;
 
   // 1. ポイント交換：スキップチケット
@@ -1997,12 +2262,21 @@ function openUnitDetail(index) {
   if (u.buffs.absHit > 0) activeEffects.push("絶対命中(残" + u.buffs.absHit + "T)");
   if (u.buffs.doping > 0) activeEffects.push("攻撃大幅UP＆不眠(残" + u.buffs.doping + "T)");
   if (u.buffs.atkUp > 0) activeEffects.push("攻撃UP(残" + u.buffs.atkUp + "T)");
+  if (u.buffs.invisible > 0) activeEffects.push("不可視(残" + u.buffs.invisible + "T)");
+  if (u.buffs.taunt > 0) activeEffects.push("注目(残" + u.buffs.taunt + "T)");
   if (u.buffs.shieldOnce) activeEffects.push("盾構え(次ダメージ軽減)");
   if (u.buffs.dmgCutSelf > 0) activeEffects.push("ダメージ軽減(残" + u.buffs.dmgCutSelf + "T)");
   if (u.buffs.dmgCutAll > 0) activeEffects.push("全体ダメージ軽減(残" + u.buffs.dmgCutAll + "T)");
   if (u.buffs.atkDown > 0) activeEffects.push("攻撃DOWN(残" + u.buffs.atkDown + "T)");
   if (u.buffs.defDown > 0) activeEffects.push("防御DOWN(残" + u.buffs.defDown + "T)");
   if (u.buffs.optimize > 0) activeEffects.push("処理アルゴリズム：最適化(残" + u.buffs.optimize + "T)");
+  if (u.buffs.counter > 0) activeEffects.push("カウンター待機(残" + u.buffs.counter + "T)");
+  if (u.buffs.partyInvincible > 0) activeEffects.push("全体維持・無敵発動中(残" + u.buffs.partyInvincible + "T)");
+  if (u.buffs.mpRegen > 0) activeEffects.push("魔力循環・毎TMP+10(残" + u.buffs.mpRegen + "T)");
+  if (u.buffs.roseArmor > 0) activeEffects.push("薔薇の鎧・被弾反射(残" + u.buffs.roseArmor + "T)");
+  if (u.ability.type === "chisato_passive") {
+    activeEffects.push("状態維持・蓄積ダメージ: " + (u.storedDmg || 0));
+  }
 
   const effectText = activeEffects.length > 0 ? activeEffects.join(" / ") : "なし";
   const duetHtml = u.duetSkill
@@ -2176,7 +2450,7 @@ function startGameFromTitle() {
   showScreen("screen-home");
 }
 
-const AD_IMAGES = ["images/ad1.png", "images/ad2.png", "images/ad3.png"];
+const AD_IMAGES = ["images/ad1.png", "images/ad2.png", "images/ad3.png", "images/ad4.png"];
 let adCountdownTimer = null;
 
 function getTodayDateStr() {
@@ -2201,7 +2475,7 @@ function openAdModal() {
   const pickedImg = AD_IMAGES[Math.floor(Math.random() * AD_IMAGES.length)];
   const frame = document.querySelector(".ad-image-frame");
   if (frame) {
-    frame.innerHTML = `<img src="${pickedImg}" alt="広告画像" style="width:100%; border-radius:10px; display:block;" onerror="this.outerHTML='<div style=\\'padding:40px 10px; background:#f3e8ff; border-radius:10px; font-weight:bold; color:#8a3ffc;\\'>✨ 魔法少女ミラクル☆メモリア ✨<br>CM再生中…</div>'">`;
+    frame.innerHTML = `<img src="${pickedImg}" alt="広告画像" style="width:100%; border-radius:10px; display:block;" onerror="this.style.display='none'; this.parentElement.innerHTML='<div style=padding:40px;background:#f3e8ff;border-radius:10px;font-weight:bold;color:#8a3ffc;>✨ 魔法少女ミラクル☆メモリア ✨<br>CM再生中…</div>';">`;
   }
 
   const timerText = document.getElementById("ad-timer-text");
@@ -2210,7 +2484,7 @@ function openAdModal() {
 
   timerText.textContent = `報酬受け取りまであと ${sec} 秒…`;
   claimBtn.disabled = true;
-  claimBtn.textContent = `💎100 を受け取る（${sec}）`;
+  claimBtn.textContent = `💎500 を受け取る（${sec}）`;
   document.getElementById("ad-modal").style.display = "flex";
 
   if (adCountdownTimer) clearInterval(adCountdownTimer);
@@ -2218,12 +2492,12 @@ function openAdModal() {
     sec--;
     if (sec > 0) {
       timerText.textContent = `報酬受け取りまであと ${sec} 秒…`;
-      claimBtn.textContent = `💎100 を受け取る（${sec}）`;
+      claimBtn.textContent = `💎500 を受け取る（${sec}）`;
     } else {
       clearInterval(adCountdownTimer);
       adCountdownTimer = null;
       timerText.textContent = "✨ 視聴完了！報酬を受け取れます";
-      claimBtn.textContent = "💎100 を受け取る";
+      claimBtn.textContent = "💎500 を受け取る";
       claimBtn.disabled = false;
     }
   }, 1000);
@@ -2233,12 +2507,11 @@ function claimAdReward() {
   if (getRemainingAdCount() <= 0) return;
 
   state.adWatch.count++;
-  state.gems += 100;
-  document.getElementById("gem-count").textContent = state.gems;
+  state.gems += 500;
   saveGame();
 
   document.getElementById("ad-modal").style.display = "none";
-  alert(`🎉 広告視聴報酬として 魔導石 💎100 を獲得しました！（本日の残り: ${getRemainingAdCount()}回）`);
+  alert(`🎉 広告視聴報酬として 魔導石 💎500 を獲得しました！（本日の残り: ${getRemainingAdCount()}回）`);
   renderShopScreen();
 }
 
