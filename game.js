@@ -1098,7 +1098,7 @@ function executeAction(u, key, target) {
     }
   }
 
-  if (riftLogs.length > 0) {
+  if (typeof riftLogs !== "undefined" && riftLogs.length > 0) {
     setLog(riftLogs.join(" "));
   }
   updateBattleUI();
