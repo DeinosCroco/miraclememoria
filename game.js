@@ -1340,30 +1340,7 @@ function applyDamageToUnit(unit, rawDmg, logPrefix, attackerEnemy, isCovering = 
   return logPrefix + unit.name + "に " + dmg + " のダメージ！" + counterText + triggerRoseArmor();
 }
 
-function enemyTurn() {
-  const aliveEnemies = battle.enemies.filter(e => e.currentHp > 0);
-  const aliveAllies = battle.units.filter(u => u.currentHp > 0);
-  if (aliveEnemies.length === 0 || aliveAllies.length === 0) return;
-
-  let enemyIdx = 0;
-
   function processNextEnemy() {
-    // 迷い状態（行動不能）チェック
-    if (enemy.lostTurns > 0) {
-      setLog(`${enemy.name}は「迷い」に囚われて動けない！`);
-      updateBattleUI();
-      setTimeout(processNextEnemy, 850);
-      return;
-    }
-
-    // スタン状態（行動不能）チェック
-    if (enemy.stunTurns > 0) {
-      setLog(`${enemy.name}はスタンしていて動けない！`);
-      updateBattleUI();
-      setTimeout(processNextEnemy, 850);
-      return;
-    }
-
     // 全ての敵が行動し終えたら終了判定へ
     if (enemyIdx >= aliveEnemies.length) {
       if (battle.units.every(u => u.currentHp <= 0)) {
@@ -1386,6 +1363,22 @@ function enemyTurn() {
     enemyIdx++;
     if (enemy.currentHp <= 0) {
       processNextEnemy();
+      return;
+    }
+
+    // 迷い状態（行動不能）チェック
+    if (enemy.lostTurns > 0) {
+      setLog(`${enemy.name}は「迷い」に囚われて動けない！`);
+      updateBattleUI();
+      setTimeout(processNextEnemy, 850);
+      return;
+    }
+
+    // スタン状態（行動不能）チェック
+    if (enemy.stunTurns > 0) {
+      setLog(`${enemy.name}はスタンしていて動けない！`);
+      updateBattleUI();
+      setTimeout(processNextEnemy, 850);
       return;
     }
 
