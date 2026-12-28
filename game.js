@@ -1337,8 +1337,28 @@ function applyDamageToUnit(unit, rawDmg, logPrefix, attackerEnemy, isCovering = 
   if (unit.buffs.dmgCutAll > 0) dmg = Math.floor(dmg * 0.65);
 
   unit.currentHp -= dmg;
+
+  let counterText = "";
+  if (unit.currentHp > 0 && unit.buffs.counter > 0 && attackerEnemy && attackerEnemy.currentHp > 0) {
+    const cMult = unit.ability.type === "chisato_passive" ? 2.0 : 1.0;
+    const cDmg = Math.floor(unit.battleAtk * cMult);
+    attackerEnemy.currentHp -= cDmg;
+    if (battle.stage.isDamageChallenge) {
+      battle.totalDamageDealt += cDmg;
+      attackerEnemy.currentHp = attackerEnemy.maxHp;
+    }
+    counterText = ` ⚔️ ${unit.name}のカウンター反撃で ${cDmg}ダメージ！`;
+  }
+
   return logPrefix + unit.name + "に " + dmg + " のダメージ！" + counterText + triggerRoseArmor();
 }
+
+function enemyTurn() {
+  const aliveEnemies = battle.enemies.filter(e => e.currentHp > 0);
+  const aliveAllies = battle.units.filter(u => u.currentHp > 0);
+  if (aliveEnemies.length === 0 || aliveAllies.length === 0) return;
+
+  let enemyIdx = 0;
 
   function processNextEnemy() {
     // 全ての敵が行動し終えたら終了判定へ
