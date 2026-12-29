@@ -815,3 +815,129 @@ button:disabled {
   border: 1px solid #e5e7eb;
 }
 
+.profile-card {
+  background: linear-gradient(135deg, #fdf2f8, #f3e8ff);
+  border: 2px solid #f472b6;
+  border-radius: 16px;
+  padding: 14px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  box-shadow: 0 4px 12px rgba(244, 114, 182, 0.18);
+}
+
+.profile-icon-wrap {
+  flex-shrink: 0;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 3px solid #ec4899;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.profile-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.profile-title-badge {
+  display: inline-block;
+  background: linear-gradient(90deg, #ec4899, #8b5cf6);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: bold;
+  padding: 3px 10px;
+  border-radius: 999px;
+  margin-bottom: 4px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-name-text {
+  font-size: 18px;
+  font-weight: bold;
+  color: #4a355c;
+  margin-bottom: 2px;
+}
+
+.profile-stats-text {
+  font-size: 11px;
+  color: #7c5c99;
+}
+
+.profile-box {
+  background: #ffffff;
+  border: 1px solid #f3e8ff;
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+.profile-label {
+  font-size: 12px;
+  font-weight: bold;
+  color: #8a3ffc;
+  margin-bottom: 6px;
+}
+
+.profile-input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1.5px solid #d8b4fe;
+  border-radius: 8px;
+  font-size: 14px;
+  color: #4a355c;
+  box-sizing: border-box;
+}
+
+.profile-title-selectors {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.profile-select {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 4px;
+  border: 1.5px solid #d8b4fe;
+  border-radius: 8px;
+  font-size: 12px;
+  background: #faf5ff;
+  color: #4a355c;
+}
+
+.profile-select.particle {
+  flex: 0 0 64px;
+  text-align: center;
+  font-weight: bold;
+}
+
+.profile-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.profile-icon-option {
+  background: #faf5ff;
+  border: 2px solid #e9d5ff;
+  border-radius: 10px;
+  padding: 6px 4px;
+  text-align: center;
+  cursor: pointer;
+  font-size: 11px;
+  color: #4a355c;
+}
+
+.profile-icon-option.selected {
+  border-color: #ec4899;
+  background: #fdf2f8;
+  font-weight: bold;
+}
+

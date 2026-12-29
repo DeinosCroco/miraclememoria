@@ -65,6 +65,7 @@
         <button class="btn-gacha" onclick="showScreen('screen-gacha')">🌟 魔法少女ガチャ</button>
         <button class="btn-sub" onclick="showScreen('screen-shop')">🏪 交換所</button>
         <button id="btn-achieve-nav" class="btn-sub" onclick="showScreen('screen-achieve')">🏆 実績</button>
+        <button class="menu-btn" onclick="showScreen('screen-profile')">🪪<br>プロフィール</button>
       </div>
 
     </section>
@@ -214,6 +215,59 @@
       <h2>実績・ミッション</h2>
       <div id="achieve-list" class="list-container"></div>
       <button class="btn-back" onclick="showScreen('screen-home')">もどる</button>
+    </section>
+
+    <!-- 9. プロフィール画面 -->
+    <section id="screen-profile" class="screen">
+      <h2>プロフィール</h2>
+
+      <!-- プレビューカード -->
+      <div class="profile-card">
+        <div id="profile-preview-icon" class="profile-icon-wrap"></div>
+        <div class="profile-info">
+          <div id="profile-preview-title" class="profile-title-badge">駆け出し の 魔法少女</div>
+          <div id="profile-preview-name" class="profile-name-text">プレイヤー</div>
+          <div id="profile-preview-stats" class="profile-stats-text">クリア: 第0話 / 仲間: 4人 / 実績: 0個</div>
+        </div>
+      </div>
+
+      <!-- 1. プレイヤーネーム設定 -->
+      <div class="profile-box">
+        <div class="profile-label">✏️ プレイヤーネーム（最大10文字）</div>
+        <div style="display:flex; gap:8px;">
+          <input type="text" id="profile-name-input" maxlength="10" placeholder="名前を入力..." class="profile-input" oninput="updateProfileName(this.value)">
+        </div>
+      </div>
+
+      <!-- 2. 組み合わせ称号設定 -->
+      <div class="profile-box">
+        <div class="profile-label">🏅 称号カスタマイズ（単語1 ＋ 助詞 ＋ 単語2）</div>
+        <div class="profile-title-selectors">
+          <select id="profile-word1" class="profile-select" onchange="updateProfileTitle()"></select>
+          <select id="profile-particle" class="profile-select particle" onchange="updateProfileTitle()">
+            <option value="の">の</option>
+            <option value="な">な</option>
+            <option value="が">が</option>
+            <option value="を">を</option>
+            <option value="に">に</option>
+            <option value="と">と</option>
+            <option value="は">は</option>
+            <option value="も">も</option>
+            <option value="☆">☆</option>
+            <option value="">（なし）</option>
+          </select>
+          <select id="profile-word2" class="profile-select" onchange="updateProfileTitle()"></select>
+        </div>
+        <small style="color:#7c5c99; display:block; margin-top:6px;">※ 実績を達成すると選べる称号の単語が増えていきます！</small>
+      </div>
+
+      <!-- 3. アイコン選択（所持キャラクター一覧） -->
+      <div class="profile-box">
+        <div class="profile-label">🖼️ アイコン選択（所持キャラクター）</div>
+        <div id="profile-icon-list" class="profile-icon-grid"></div>
+      </div>
+
+      <button class="btn-back" onclick="showScreen('screen-home')">ホームへ戻る</button>
     </section>
 
     <!-- 広告視聴モーダル -->

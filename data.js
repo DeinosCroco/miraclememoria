@@ -791,7 +791,133 @@ const ACHIEVEMENTS = [
   { id: "ach_misumi_c009", title: "攻撃は私が引き付けます", desc: "ミスミーが「A面(味方)」でチサトを叩く", reward: 200, secret: true, hideTitle: true, check: (s) => !!(s.stats.misumiHitTargets && s.stats.misumiHitTargets.c009) },
   { id: "ach_misumi_c010", title: "切り刻むッ！", desc: "ミスミーが「A面(味方)」でゆうひを叩く", reward: 200, secret: true, hideTitle: true, check: (s) => !!(s.stats.misumiHitTargets && s.stats.misumiHitTargets.c010) },
   { id: "ach_misumi_c006", title: "それ、借りるね", desc: "ミスミーが「A面(味方)」でゆきを叩く", reward: 200, secret: true, hideTitle: true, check: (s) => !!(s.stats.misumiHitTargets && s.stats.misumiHitTargets.c006) },
-  { id: "ach_misumi_c011", title: "あれ？？？", desc: "ミスミーが「A面(味方)」でミスミー自身を叩く", reward: 200, secret: true, hideTitle: true, check: (s) => !!(s.stats.misumiHitTargets && s.stats.misumiHitTargets.c011) }
+  { id: "ach_misumi_c011", title: "あれ？？？", desc: "ミスミーが「A面(味方)」でミスミー自身を叩く", reward: 200, secret: true, hideTitle: true, check: (s) => !!(s.stats.misumiHitTargets && s.stats.misumiHitTargets.c011) },
+  // ▼ キャラクター育成実績（Lv.50到達：各キャラの固有魔法）
+  { id: "ach_lv50_c006", title: "奪う・押し付ける魔法", desc: "ゆきのレベルを50にする", reward: 300, check: (s) => ((s.charData && s.charData.c006 && s.charData.c006.lv) || 1) >= 50 },
+  { id: "ach_lv50_c008", title: "処理する魔法", desc: "あずさのレベルを50にする", reward: 300, check: (s) => ((s.charData && s.charData.c008 && s.charData.c008.lv) || 1) >= 50 },
+  { id: "ach_lv50_c002", title: "分裂する魔法", desc: "メイリンのレベルを50にする", reward: 300, check: (s) => ((s.charData && s.charData.c002 && s.charData.c002.lv) || 1) >= 50 },
+  { id: "ach_lv50_c005", title: "幻術を見せる魔法", desc: "イナバのレベルを50にする", reward: 300, check: (s) => ((s.charData && s.charData.c005 && s.charData.c005.lv) || 1) >= 50 },
+  { id: "ach_lv50_c003", title: "意識を背けさせる魔法", desc: "ももこのレベルを50にする", reward: 300, check: (s) => ((s.charData && s.charData.c003 && s.charData.c003.lv) || 1) >= 50 },
+  { id: "ach_lv50_c004", title: "かわいいものをつくる魔法", desc: "マナのレベルを50にする", reward: 300, check: (s) => ((s.charData && s.charData.c004 && s.charData.c004.lv) || 1) >= 50 },
+  { id: "ach_lv50_c001", title: "時間を巻き戻す魔法", desc: "わかなのレベルを50にする", reward: 300, check: (s) => ((s.charData && s.charData.c001 && s.charData.c001.lv) || 1) >= 50 },
+  { id: "ach_lv50_c009", title: "維持する魔法", desc: "チサトのレベルを50にする", reward: 300, check: (s) => ((s.charData && s.charData.c009 && s.charData.c009.lv) || 1) >= 50 },
+  { id: "ach_lv50_c007", title: "修理しバフをかける魔法", desc: "ここねのレベルを50にする", reward: 300, check: (s) => ((s.charData && s.charData.c007 && s.charData.c007.lv) || 1) >= 50 },
+  { id: "ach_lv50_c010", title: "空間を切り裂く魔法", desc: "ゆうひのレベルを50にする", reward: 300, check: (s) => ((s.charData && s.charData.c010 && s.charData.c010.lv) || 1) >= 50 },
+  { id: "ach_lv50_c011", title: "答えさせる魔法", desc: "ミスミーのレベルを50にする", reward: 300, check: (s) => ((s.charData && s.charData.c011 && s.charData.c011.lv) || 1) >= 50 },
+
+  // ▼ キャラクター育成実績（Lv.100到達：それぞれの欠落・未達成時はタイトル＆条件非表示）
+  { id: "ach_lv100_c006", title: "自己の欠落", desc: "ゆきのレベルを100にする", reward: 500, secret: true, hideTitle: true, check: (s) => ((s.charData && s.charData.c006 && s.charData.c006.lv) || 1) >= 100 },
+  { id: "ach_lv100_c008", title: "尊厳の欠落", desc: "あずさのレベルを100にする", reward: 500, secret: true, hideTitle: true, check: (s) => ((s.charData && s.charData.c008 && s.charData.c008.lv) || 1) >= 100 },
+  { id: "ach_lv100_c002", title: "記憶の欠落", desc: "メイリンのレベルを100にする", reward: 500, secret: true, hideTitle: true, check: (s) => ((s.charData && s.charData.c002 && s.charData.c002.lv) || 1) >= 100 },
+  { id: "ach_lv100_c005", title: "常識の欠落", desc: "イナバのレベルを100にする", reward: 500, secret: true, hideTitle: true, check: (s) => ((s.charData && s.charData.c005 && s.charData.c005.lv) || 1) >= 100 },
+  { id: "ach_lv100_c003", title: "愛情の欠落", desc: "ももこのレベルを100にする", reward: 500, secret: true, hideTitle: true, check: (s) => ((s.charData && s.charData.c003 && s.charData.c003.lv) || 1) >= 100 },
+  { id: "ach_lv100_c004", title: "真実の欠落", desc: "マナのレベルを100にする", reward: 500, secret: true, hideTitle: true, check: (s) => ((s.charData && s.charData.c004 && s.charData.c004.lv) || 1) >= 100 },
+  { id: "ach_lv100_c001", title: "日常の欠落", desc: "わかなのレベルを100にする", reward: 500, secret: true, hideTitle: true, check: (s) => ((s.charData && s.charData.c001 && s.charData.c001.lv) || 1) >= 100 },
+  { id: "ach_lv100_c009", title: "未来の欠落", desc: "チサトのレベルを100にする", reward: 500, secret: true, hideTitle: true, check: (s) => ((s.charData && s.charData.c009 && s.charData.c009.lv) || 1) >= 100 },
+  { id: "ach_lv100_c007", title: "生命の欠落", desc: "ここねのレベルを100にする", reward: 500, secret: true, hideTitle: true, check: (s) => ((s.charData && s.charData.c007 && s.charData.c007.lv) || 1) >= 100 },
+  { id: "ach_lv100_c010", title: "正銘の欠落", desc: "ゆうひのレベルを100にする", reward: 500, secret: true, hideTitle: true, check: (s) => ((s.charData && s.charData.c010 && s.charData.c010.lv) || 1) >= 100 },
+  { id: "ach_lv100_c011", title: "選択の欠落", desc: "ミスミーのレベルを100にする", reward: 500, secret: true, hideTitle: true, check: (s) => ((s.charData && s.charData.c011 && s.charData.c011.lv) || 1) >= 100 }
+];
+
+const TITLE_WORDS = [
+  // ▼ 初期から選択可能な基本単語
+  { word: "駆け出し", reqAch: null },
+  { word: "魔法少女", reqAch: null },
+  { word: "記憶", reqAch: null },
+  { word: "夢見る", reqAch: null },
+  { word: "星屑", reqAch: null },
+
+  // ▼ ストーリー・戦績実績で解放される単語（単語を細かく分解）
+  { word: "迷い", reqAch: "ach_stage4" },
+  { word: "森", reqAch: "ach_stage4" },
+  { word: "踏破者", reqAch: "ach_stage4" },
+
+  { word: "鏡界", reqAch: "ach_stage5" },
+  { word: "守護者", reqAch: "ach_stage5" },
+
+  { word: "霧", reqAch: "ach_stage6" },
+  { word: "迷宮", reqAch: "ach_stage6" },
+
+  { word: "悪夢", reqAch: "ach_stage7" },
+  { word: "払う者", reqAch: "ach_stage7" },
+
+  { word: "深淵", reqAch: "ach_stage8" },
+  { word: "魔女", reqAch: "ach_stage8" },
+
+  { word: "紡ぐ者", reqAch: "ach_stage9" },
+
+  { word: "ミライユメイカー", reqAch: "ach_miraiyoumaker" },
+
+  // ▼ バトル・キャラ固有実績で解放される単語
+  { word: "迅速", reqAch: "ach_azusa_execute" },
+  { word: "処理", reqAch: "ach_azusa_execute" },
+
+  { word: "限界突破", reqAch: "ach_chisato_burst" },
+  { word: "代償", reqAch: "ach_chisato_burst" },
+
+  { word: "溜め込んだ", reqAch: "ach_chisato_throw" },
+  { word: "一撃", reqAch: "ach_chisato_throw" },
+
+  { word: "次元", reqAch: "ach_yuuhi_rift_kill" },
+  { word: "残響", reqAch: "ach_yuuhi_rift_kill" },
+
+  { word: "棘", reqAch: "ach_yuuhi_rose_kill" },
+  { word: "返礼", reqAch: "ach_yuuhi_rose_kill" },
+
+  { word: "心揺さぶる", reqAch: "ach_misumi_stun" },
+  { word: "助けてくださぁい", reqAch: "ach_misumi_a_ally" },
+  { word: "かわいくなーれ", reqAch: "ach_misumi_c004" },
+  { word: "あれ？？？", reqAch: "ach_misumi_c011" },
+
+  // ▼ Lv.50育成実績で解放される単語（いずれかのLv.50実績で共通単語「魔法」も解放）
+  { word: "魔法", reqAch: "ach_lv50_c001" },
+  { word: "魔法", reqAch: "ach_lv50_c002" },
+  { word: "魔法", reqAch: "ach_lv50_c003" },
+  { word: "魔法", reqAch: "ach_lv50_c004" },
+  { word: "魔法", reqAch: "ach_lv50_c005" },
+  { word: "魔法", reqAch: "ach_lv50_c006" },
+  { word: "魔法", reqAch: "ach_lv50_c007" },
+  { word: "魔法", reqAch: "ach_lv50_c008" },
+  { word: "魔法", reqAch: "ach_lv50_c009" },
+  { word: "魔法", reqAch: "ach_lv50_c010" },
+  { word: "魔法", reqAch: "ach_lv50_c011" },
+
+  { word: "時間を巻き戻す", reqAch: "ach_lv50_c001" },
+  { word: "分裂する", reqAch: "ach_lv50_c002" },
+  { word: "意識を背けさせる", reqAch: "ach_lv50_c003" },
+  { word: "かわいいものをつくる", reqAch: "ach_lv50_c004" },
+  { word: "幻術を見せる", reqAch: "ach_lv50_c005" },
+  { word: "奪う・押し付ける", reqAch: "ach_lv50_c006" },
+  { word: "修理しバフをかける", reqAch: "ach_lv50_c007" },
+  { word: "処理する", reqAch: "ach_lv50_c008" },
+  { word: "維持する", reqAch: "ach_lv50_c009" },
+  { word: "空間を切り裂く", reqAch: "ach_lv50_c010" },
+  { word: "答えさせる", reqAch: "ach_lv50_c011" },
+
+  // ▼ Lv.100育成実績で解放される単語（「〇〇」と「欠落」に分解）
+  { word: "欠落", reqAch: "ach_lv100_c001" },
+  { word: "欠落", reqAch: "ach_lv100_c002" },
+  { word: "欠落", reqAch: "ach_lv100_c003" },
+  { word: "欠落", reqAch: "ach_lv100_c004" },
+  { word: "欠落", reqAch: "ach_lv100_c005" },
+  { word: "欠落", reqAch: "ach_lv100_c006" },
+  { word: "欠落", reqAch: "ach_lv100_c007" },
+  { word: "欠落", reqAch: "ach_lv100_c008" },
+  { word: "欠落", reqAch: "ach_lv100_c009" },
+  { word: "欠落", reqAch: "ach_lv100_c010" },
+  { word: "欠落", reqAch: "ach_lv100_c011" },
+
+  { word: "日常", reqAch: "ach_lv100_c001" },
+  { word: "記憶", reqAch: "ach_lv100_c002" },
+  { word: "愛情", reqAch: "ach_lv100_c003" },
+  { word: "真実", reqAch: "ach_lv100_c004" },
+  { word: "常識", reqAch: "ach_lv100_c005" },
+  { word: "自己", reqAch: "ach_lv100_c006" },
+  { word: "生命", reqAch: "ach_lv100_c007" },
+  { word: "尊厳", reqAch: "ach_lv100_c008" },
+  { word: "未来", reqAch: "ach_lv100_c009" },
+  { word: "正銘", reqAch: "ach_lv100_c010" },
+  { word: "選択", reqAch: "ach_lv100_c011" }
 ];
 
 // ==========================================

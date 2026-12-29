@@ -86,6 +86,7 @@ function showScreen(screenId) {
   if (screenId === "screen-gacha" && typeof renderGachaScreen === "function") renderGachaScreen();
   if (screenId === "screen-shop") renderShopScreen();
   if (screenId === "screen-achieve") renderAchieveScreen();
+  if (screenId === "screen-profile") renderProfileScreen();
 }
 
 function getChara(id) {
@@ -2526,6 +2527,119 @@ function claimAdReward() {
   document.getElementById("ad-modal").style.display = "none";
   alert(`🎉 広告視聴報酬として 魔導石 💎500 を獲得しました！（本日の残り: ${getRemainingAdCount()}回）`);
   renderShopScreen();
+}
+
+function ensureProfile() {
+  if (!state.profile) {
+    state.profile = {
+      name: "プレイヤー",
+      iconId: state.ownedIds[0] || "c001",
+      word1: "駆け出し",
+      particle: "の",
+      word2: "魔法少女"
+    };
+  }
+  return state.profile;
+}
+
+function getUnlockedTitleWords() {
+  const words = TITLE_WORDS.filter(item => {
+    if (!item.reqAch) return true;
+    const ach = ACHIEVEMENTS.find(a => a.id === item.reqAch);
+    return ach ? ach.check(state) : false;
+  }).map(item => item.word);
+
+  return [...new Set(words)];
+}
+
+function renderProfileScreen() {
+  const prof = ensureProfile();
+  const unlockedWords = getUnlockedTitleWords();
+
+  // 名前入力欄の反映
+  const nameInput = document.getElementById("profile-name-input");
+  if (nameInput) nameInput.value = prof.name;
+
+  // 称号プルダウン（単語1・助詞・単語2）の構築
+  const w1Sel = document.getElementById("profile-word1");
+  const pSel = document.getElementById("profile-particle");
+  const w2Sel = document.getElementById("profile-word2");
+
+  if (w1Sel && w2Sel && pSel) {
+    const optionsHtml = unlockedWords.map(w => `<option value="${w}">${w}</option>`).join("");
+    w1Sel.innerHTML = optionsHtml;
+    w2Sel.innerHTML = optionsHtml;
+
+    w1Sel.value = unlockedWords.includes(prof.word1) ? prof.word1 : unlockedWords[0];
+    pSel.value = prof.particle !== undefined ? prof.particle : "の";
+    w2Sel.value = unlockedWords.includes(prof.word2) ? prof.word2 : unlockedWords[1] || unlockedWords[0];
+  }
+
+  // 所持キャラクターのアイコン選択一覧
+  const iconListEl = document.getElementById("profile-icon-list");
+  if (iconListEl) {
+    iconListEl.innerHTML = state.ownedIds.map(id => {
+      const c = getChara(id);
+      if (!c) return "";
+      const selected = prof.iconId === id ? "selected" : "";
+      return `
+        <div class="profile-icon-option ${selected}" onclick="selectProfileIcon('${id}')">
+          <div style="display:flex; justify-content:center; margin-bottom:2px;">${getCharaIcon(c, 40)}</div>
+          <div>${c.name}</div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  refreshProfilePreview();
+}
+
+function refreshProfilePreview() {
+  const prof = ensureProfile();
+  const iconChara = getChara(prof.iconId) || getChara(state.ownedIds[0]) || CHARACTERS[0];
+  const iconWrap = document.getElementById("profile-preview-icon");
+  if (iconWrap) iconWrap.innerHTML = getCharaIcon(iconChara, 62);
+
+  const titleEl = document.getElementById("profile-preview-title");
+  if (titleEl) {
+    const pText = prof.particle ? ` ${prof.particle} ` : "";
+    titleEl.textContent = `${prof.word1}${pText}${prof.word2}`;
+  }
+
+  const nameEl = document.getElementById("profile-preview-name");
+  if (nameEl) nameEl.textContent = prof.name || "プレイヤー";
+
+  const statsEl = document.getElementById("profile-preview-stats");
+  if (statsEl) {
+    const achievedCount = ACHIEVEMENTS.filter(a => a.check(state)).length;
+    statsEl.textContent = `クリア: 第${state.clearedStage || 0}話 / 仲間: ${state.ownedIds.length}人 / 実績: ${achievedCount}個`;
+  }
+}
+
+function updateProfileName(val) {
+  const prof = ensureProfile();
+  prof.name = val.trim() || "プレイヤー";
+  saveGame();
+  refreshProfilePreview();
+}
+
+function updateProfileTitle() {
+  const prof = ensureProfile();
+  const w1 = document.getElementById("profile-word1");
+  const p = document.getElementById("profile-particle");
+  const w2 = document.getElementById("profile-word2");
+  if (w1) prof.word1 = w1.value;
+  if (p) prof.particle = p.value;
+  if (w2) prof.word2 = w2.value;
+  saveGame();
+  refreshProfilePreview();
+}
+
+function selectProfileIcon(charId) {
+  const prof = ensureProfile();
+  prof.iconId = charId;
+  saveGame();
+  renderProfileScreen();
 }
 
 loadGame();
