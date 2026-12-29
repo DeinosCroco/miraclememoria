@@ -790,7 +790,8 @@ const ACHIEVEMENTS = [
   { id: "ach_misumi_c008", title: "私がなんとかします", desc: "ミスミーが「A面(味方)」であずさを叩く", reward: 200, secret: true, hideTitle: true, check: (s) => !!(s.stats.misumiHitTargets && s.stats.misumiHitTargets.c008) },
   { id: "ach_misumi_c009", title: "攻撃は私が引き付けます", desc: "ミスミーが「A面(味方)」でチサトを叩く", reward: 200, secret: true, hideTitle: true, check: (s) => !!(s.stats.misumiHitTargets && s.stats.misumiHitTargets.c009) },
   { id: "ach_misumi_c010", title: "切り刻むッ！", desc: "ミスミーが「A面(味方)」でゆうひを叩く", reward: 200, secret: true, hideTitle: true, check: (s) => !!(s.stats.misumiHitTargets && s.stats.misumiHitTargets.c010) },
-  { id: "ach_misumi_c006", title: "それ、借りるね", desc: "ミスミーが「A面(味方)」でゆきを叩く", reward: 200, secret: true, hideTitle: true, check: (s) => !!(s.stats.misumiHitTargets && s.stats.misumiHitTargets.c006) }
+  { id: "ach_misumi_c006", title: "それ、借りるね", desc: "ミスミーが「A面(味方)」でゆきを叩く", reward: 200, secret: true, hideTitle: true, check: (s) => !!(s.stats.misumiHitTargets && s.stats.misumiHitTargets.c006) },
+  { id: "ach_misumi_c011", title: "あれ？？？", desc: "ミスミーが「A面(味方)」でミスミー自身を叩く", reward: 200, secret: true, hideTitle: true, check: (s) => !!(s.stats.misumiHitTargets && s.stats.misumiHitTargets.c011) }
 ];
 
 // ==========================================
