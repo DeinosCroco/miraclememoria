@@ -827,28 +827,68 @@ const TITLE_WORDS = [
   { word: "夢見る", reqAch: null },
   { word: "星屑", reqAch: null },
 
-  // ▼ ストーリー・戦績実績で解放される単語（単語を細かく分解）
+  // ▼ 第1話〜第9話クリア実績
+  { word: "はじめて", reqAch: "ach_stage1" },
+  { word: "勝利", reqAch: "ach_stage1" },
+
+  { word: "月夜", reqAch: "ach_stage3" },
+  { word: "決着", reqAch: "ach_stage3" },
+
   { word: "迷い", reqAch: "ach_stage4" },
   { word: "森", reqAch: "ach_stage4" },
   { word: "踏破者", reqAch: "ach_stage4" },
 
   { word: "鏡界", reqAch: "ach_stage5" },
   { word: "守護者", reqAch: "ach_stage5" },
+  { word: "撃破", reqAch: "ach_stage5" },
 
   { word: "霧", reqAch: "ach_stage6" },
   { word: "迷宮", reqAch: "ach_stage6" },
+  { word: "突破者", reqAch: "ach_stage6" },
 
   { word: "悪夢", reqAch: "ach_stage7" },
   { word: "払う者", reqAch: "ach_stage7" },
 
   { word: "深淵", reqAch: "ach_stage8" },
   { word: "魔女", reqAch: "ach_stage8" },
+  { word: "討伐", reqAch: "ach_stage8" },
 
-  { word: "紡ぐ者", reqAch: "ach_stage9" },
+  { word: "紡ぐ", reqAch: "ach_stage9" },
 
-  { word: "ミライユメイカー", reqAch: "ach_miraiyoumaker" },
+  // ▼ ガチャ・育成・基本バトル実績
+  { word: "運命", reqAch: "ach_gacha10" },
+  { word: "召喚士", reqAch: "ach_gacha10" },
 
-  // ▼ バトル・キャラ固有実績で解放される単語
+  { word: "成長する", reqAch: "ach_lv10" },
+
+  { word: "さらなる", reqAch: "ach_awaken1" },
+  { word: "高み", reqAch: "ach_awaken1" },
+
+  { word: "心", reqAch: "ach_duet1" },
+  { word: "共鳴", reqAch: "ach_duet1" },
+
+  // ▼ 隠し・特殊バトル実績
+  { word: "すごい", reqAch: "ach_sleep_evade" },
+  { word: "寝相", reqAch: "ach_sleep_evade" },
+
+  { word: "ぬりかべ", reqAch: "ach_nurikabe" },
+
+  { word: "当たらなければ", reqAch: "ach_no_hit" },
+  { word: "どうということはない", reqAch: "ach_no_hit" },
+
+  { word: "オカワリ！", reqAch: "ach_nikuman2" },
+  { word: "はずかしいよお🫣", reqAch: "ach_shy_momoko" },
+  { word: "ねえ、可愛いでしょ？", reqAch: "ach_cute_mana" },
+
+  { word: "逆張り", reqAch: "ach_stage5_nomana" },
+  { word: "編成", reqAch: "ach_stage5_nomana" },
+
+  { word: "よろしくね", reqAch: "ach_yuki_join" },
+  { word: "うろうろ", reqAch: "ach_yuki_urouro" },
+
+  { word: "疲れちゃった", reqAch: "ach_kokone_tired" },
+  { word: "倒せたよ！", reqAch: "ach_kokone_kill" },
+
   { word: "迅速", reqAch: "ach_azusa_execute" },
   { word: "処理", reqAch: "ach_azusa_execute" },
 
@@ -864,12 +904,24 @@ const TITLE_WORDS = [
   { word: "棘", reqAch: "ach_yuuhi_rose_kill" },
   { word: "返礼", reqAch: "ach_yuuhi_rose_kill" },
 
+  { word: "ミライユメイカー", reqAch: "ach_miraiyoumaker" },
+
+  // ▼ ミスミー関連実績（全11人叩きセリフ含む）
   { word: "心揺さぶる", reqAch: "ach_misumi_stun" },
-  { word: "助けてくださぁい", reqAch: "ach_misumi_a_ally" },
-  { word: "かわいくなーれ", reqAch: "ach_misumi_c004" },
+  { word: "助けてくださぁい！！！", reqAch: "ach_misumi_a_ally" },
+  { word: "下がって！", reqAch: "ach_misumi_c001" },
+  { word: "叩ケ！", reqAch: "ach_misumi_c002" },
+  { word: "なんで叩くの😭", reqAch: "ach_misumi_c003" },
+  { word: "かわいくなーれ！", reqAch: "ach_misumi_c004" },
+  { word: "私が導いてやるぞ！", reqAch: "ach_misumi_c005" },
+  { word: "それ、借りるね", reqAch: "ach_misumi_c006" },
+  { word: "ひゃぁっ…！", reqAch: "ach_misumi_c007" },
+  { word: "私がなんとかします", reqAch: "ach_misumi_c008" },
+  { word: "攻撃は私が引き付けます", reqAch: "ach_misumi_c009" },
+  { word: "切り刻むッ！", reqAch: "ach_misumi_c010" },
   { word: "あれ？？？", reqAch: "ach_misumi_c011" },
 
-  // ▼ Lv.50育成実績で解放される単語（いずれかのLv.50実績で共通単語「魔法」も解放）
+  // ▼ Lv.50育成実績（共通単語「魔法」＋各キャラ固有フレーズ）
   { word: "魔法", reqAch: "ach_lv50_c001" },
   { word: "魔法", reqAch: "ach_lv50_c002" },
   { word: "魔法", reqAch: "ach_lv50_c003" },
@@ -894,7 +946,7 @@ const TITLE_WORDS = [
   { word: "空間を切り裂く", reqAch: "ach_lv50_c010" },
   { word: "答えさせる", reqAch: "ach_lv50_c011" },
 
-  // ▼ Lv.100育成実績で解放される単語（「〇〇」と「欠落」に分解）
+  // ▼ Lv.100育成実績（共通単語「欠落」＋各キャラ固有フレーズ）
   { word: "欠落", reqAch: "ach_lv100_c001" },
   { word: "欠落", reqAch: "ach_lv100_c002" },
   { word: "欠落", reqAch: "ach_lv100_c003" },
