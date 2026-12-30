@@ -161,29 +161,72 @@ function toggleParty(id) {
   renderPartyEdit();
 }
 
+let selectedStoryChapter = 1;
+
+function selectStoryChapter(ch) {
+  selectedStoryChapter = ch;
+  renderStoryList();
+}
+
+function renderStoryList() {
+  const listEl = document.getElementById("story-stage-list")
+    || document.getElementById("stage-list")
+    || document.getElementById("story-list");
+  if (!listEl) return;
+
+  // 登録されている章番号の一覧を取得
+  const chapters = [...new Set(STAGES.map(s => s.chapter || 1))].sort((a, b) => a - b);
+  if (!chapters.includes(selectedStoryChapter)) {
+    selectedStoryChapter = chapters[0] || 1;
+  }
+
+  // 章切り替えタブ（第2章以降が追加されると自動でタブが増える）
+  const chapterTabsHtml = `
+    <div style="display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap;">
+      ${chapters.map(ch => {
+        const active = ch === selectedStoryChapter;
+        const bg = active ? "background:linear-gradient(90deg, #ec4899, #8b5cf6); color:#fff; border-color:transparent;" : "background:#fff; color:#8a3ffc; border-color:#d8b4fe;";
+        return `<button onclick="selectStoryChapter(${ch})" style="flex:1; min-width:90px; padding:8px; border-radius:10px; border:1.5px solid; font-weight:bold; font-size:12px; cursor:pointer; ${bg}">📖 第${ch}章</button>`;
+      }).join("")}
+    </div>
+  `;
+
+  const chapterStages = STAGES.filter(s => (s.chapter || 1) === selectedStoryChapter);
+  const clearedInChapter = chapterStages.filter(s => (state.clearedStage || 0) >= s.id).length;
+
+  const chapterHeaderHtml = `
+    <div style="background:#fdf2f8; border:1.5px solid #f472b6; border-radius:10px; padding:8px 12px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+      <span style="font-weight:bold; color:#db2777; font-size:13px;">✨ 第${selectedStoryChapter}章（全${chapterStages.length}話）</span>
+      <span style="font-size:11px; color:#7c5c99; font-weight:bold;">進行度: ${clearedInChapter} / ${chapterStages.length}話</span>
+    </div>
+  `;
+
+  const stagesHtml = chapterStages.map(st => {
+    const unlocked = st.id === 1 || (state.clearedStage || 0) >= st.id - 1;
+    const cleared = (state.clearedStage || 0) >= st.id;
+    const badge = cleared ? "✅ クリア済" : unlocked ? "⚔️ 挑戦可能" : "🔒 未解放";
+    const recHtml = st.recommended ? `<div style="font-size:11px; color:#db2777; margin-top:2px;">推奨：${st.recommended}</div>` : "";
+
+    return `
+      <div class="stage-item ${unlocked ? "" : "locked"}" onclick="${unlocked ? `startBattle(${st.id})` : ""}">
+        <div style="flex:1;">
+          <strong>${st.name}</strong><br>
+          ${recHtml}
+          <small>報酬：💎${st.reward} ／ ${badge}</small>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  listEl.innerHTML = chapterTabsHtml + chapterHeaderHtml + stagesHtml;
+}
+
 function renderStages() {
   // 画面を開いた直後はバナー一覧を表示する
   closeQuestCategory();
 
   // 1. ストーリークエスト描画
-  const list = document.getElementById("stage-list");
-  list.innerHTML = STAGES.map(st => {
-    const unlocked = st.id <= state.clearedStage + 1;
-    const btnAttr = unlocked ? `onclick="startBattle(${st.id})"` : "disabled";
-    const btnText = unlocked ? "出撃" : "未解放";
-    const enemyNames = st.enemies.map(e => e.name).join("・");
-    const recHtml = st.recommended
-      ? `<div style="font-size:11px; color:#ff5ca8; font-weight:bold; margin-top:2px;">✨ 推奨キャラ：${st.recommended}</div>`
-      : "";
-
-    return `<div class="stage-item">
-      <div>
-        <strong>${st.name}</strong>${recHtml}
-        <small>敵: ${enemyNames} / 報酬: 💎${st.reward}</small>
-      </div>
-      <button class="btn-main" style="padding:8px 14px; font-size:13px;" ${btnAttr}>${btnText}</button>
-    </div>`;
-  }).join("");
+  renderStoryList();
 
   // 2. 育成ダンジョン描画
   const ticketBar = document.getElementById("skip-ticket-bar");
@@ -439,6 +482,11 @@ function updateBattleUI() {
     if (e.riftTurns > 0) eTags.push(`<span class="tag debuff">裂け目(${e.riftTurns})</span>`);
     if (e.lostTurns > 0) eTags.push(`<span class="tag debuff">迷い(${e.lostTurns})</span>`);
     if (e.stunTurns > 0) eTags.push(`<span class="tag debuff">スタン(${e.stunTurns})</span>`);
+    if (e.hyperEvadeTurns > 0) {
+      eTags.push(`<span class="tag buff">超回避99%(残${e.hyperEvadeTurns}T)</span>`);
+    } else if (e.evadeRate > 0) {
+      eTags.push(`<span class="tag buff">回避+${Math.round(e.evadeRate * 100)}%</span>`);
+    }
 
     const hpAreaHtml = battle.stage.isDamageChallenge
       ? `<div style="background:#fff0f7; border:1px solid #ff7eb3; border-radius:8px; padding:4px; margin-top:4px; font-weight:bold; color:#db2777;">
@@ -1114,6 +1162,15 @@ function executeAction(u, key, target) {
 
 function checkStageClear() {
   if (battle.enemies.every(e => e.currentHp <= 0)) {
+    // 第10話・管理音々の撃破ルート別実績判定
+    if (!battle.stage.isEventStage && battle.stage.id === 10) {
+      if (battle.enemies.some(e => (e.hyperEvadeTurns || 0) > 0)) {
+        state.stats.neonDeochi = true;
+      } else {
+        state.stats.neonSeriousWin = true;
+      }
+    }
+
     setTimeout(() => {
       // 実績「うろうろ」：ゆき(c006)が編成されており、一度も行動(actedCount === 0)せずに勝利した
       const yukiUnit = battle.units.find(u => u.id === "c006");
@@ -1623,6 +1680,13 @@ function endEnemyTurnCleanup() {
     if (e.vulnTurns > 0) e.vulnTurns--;
     if (e.lostTurns > 0) e.lostTurns--;
     if (e.stunTurns > 0) e.stunTurns--;
+    if (e.hyperEvadeTurns > 0) {
+      e.hyperEvadeTurns--;
+      if (e.hyperEvadeTurns <= 0) {
+        e.evadeRate = 0;
+        riftLogs.push(`⚡ ${e.name}の「超回避（99%）」が解除された！ 今なら攻撃が命中する！`);
+      }
+    }
     e.actionStep = (e.actionStep || 0) + 1;
     e.nextAction = pickNextEnemyAction(e, e.actionStep);
   });

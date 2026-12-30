@@ -449,6 +449,7 @@ const CHARACTERS = [
 const STAGES = [
   {
     id: 1,
+    chapter: 1,
     name: "第1話：放課後のシャドウ",
     reward: 60,
     enemies: [
@@ -466,6 +467,7 @@ const STAGES = [
   },
   {
     id: 2,
+    chapter: 1,
     name: "第2話：遊園地のナイトメア",
     reward: 100,
     enemies: [
@@ -483,6 +485,7 @@ const STAGES = [
   },
   {
     id: 3,
+    chapter: 1,
     name: "第3話：月夜の魔女決戦",
     reward: 200,
     enemies: [
@@ -500,6 +503,7 @@ const STAGES = [
   },
   {
     id: 4,
+    chapter: 1,
     name: "第4話：迷いの森の幻影トリオ",
     recommended: "❤️イナバ",
     reward: 300,
@@ -538,6 +542,7 @@ const STAGES = [
   },
    {
     id: 5,
+    chapter: 1,
     name: "第5話：鏡界の守護者",
     recommended: "🤍マナ",
     reward: 500,
@@ -560,6 +565,7 @@ const STAGES = [
   },
   {
     id: 6,
+    chapter: 1,
     name: "第6話：霧の迷宮と幻影の騎士",
     recommended: "💜わかな / 🩵ゆき",
     reward: 600,
@@ -590,6 +596,7 @@ const STAGES = [
   },
   {
     id: 7,
+    chapter: 1,
     name: "第7話：眠りの森の夢喰い魔獣",
     recommended: "🩷メイリン / 💛ここね",
     reward: 700,
@@ -608,6 +615,7 @@ const STAGES = [
   },
   {
     id: 8,
+    chapter: 1,
     name: "第8話：深淵の双子魔女",
     recommended: "❤️イナバ / 💙ももこ",
     reward: 800,
@@ -636,6 +644,7 @@ const STAGES = [
   },
   {
     id: 9,
+    chapter: 1,
     name: "第9話：記憶の果ての終焉竜",
     recommended: "🤍マナ / 💛ここね / 全員の総力戦",
     reward: 1000,
@@ -653,6 +662,33 @@ const STAGES = [
           { name: "記憶の奔流", type: "all", mult: 0.85 },
           { name: "終末の鼓動（溜め）", type: "charge", mult: 0, warn: "⚠️ 軽減を付与してブレスを防ごう！" },
           { name: "エターナル・ブレス", type: "all_reflectable", mult: 2.5 }
+        ]
+      }
+    ]
+  },
+  {
+    id: 10,
+    chapter: 1,
+    name: "第10話：世界の管理者",
+    recommended: "💚チサト / 🤍マナ / 💛ここね（10T耐久戦）",
+    reward: 1500,
+    enemies: [
+      {
+        name: "管理音々",
+        emoji: "👁️",
+        image: "images/kudari_neon.png",
+        hp: 1,
+        atk: 78,
+        evadeRate: 0.99,
+        hyperEvadeTurns: 10,
+        immuneCharm: true,
+        confuseResist: true,
+        pattern: [
+          { name: "【再現】絶望の黒槍", type: "single", mult: 1.3 },
+          { name: "【再現】催眠の胞子", type: "all_sleep", mult: 0.7, sleepChance: 0.35 },
+          { name: "【再現】業火と吹雪の二重奏", type: "all", mult: 0.95 },
+          { name: "【再現】終末の鼓動・管理権限（溜め）", type: "charge", mult: 0, warn: "⚠️ 軽減を付与して管理音々の大技を防ごう！" },
+          { name: "【再現】エターナル・カタストロフィ", type: "all_reflectable", mult: 2.5 }
         ]
       }
     ]
@@ -737,6 +773,16 @@ const ACHIEVEMENTS = [
   { id: "ach_stage7", title: "悪夢を払いし者", desc: "第7話をクリアする", reward: 600, check: (s) => s.clearedStage >= 7 },
   { id: "ach_stage8", title: "深淵の魔女・討伐", desc: "第8話をクリアする", reward: 700, check: (s) => s.clearedStage >= 8 },
   { id: "ach_stage9", title: "記憶を紡ぐ魔法少女", desc: "第9話をクリアする", reward: 1000, check: (s) => s.clearedStage >= 9 },
+  { id: "ach_stage10", title: "世界の管理者", desc: "第10話をクリアする", reward: 1500, check: (s) => s.clearedStage >= 10 },
+  {
+    id: "ach_chapter1_complete",
+    title: "第1章・完遂の魔法少女",
+    desc: "ストーリー第1章（全10話）をすべてクリアする",
+    reward: 2000,
+    check: (s) => (s.clearedStage || 0) >= 10
+  },
+  { id: "ach_neon_deochi", title: "出オチ", desc: "超回避が解除される前に管理音々を撃破する", reward: 500, secret: true, hideTitle: true, check: (s) => !!s.stats.neonDeochi },
+  { id: "ach_neon_serious", title: "真面目に戦ってくれた人類諸君、ありがとう。", desc: "超回避が解除された後に管理音々を撃破する", reward: 800, secret: true, hideTitle: true, check: (s) => !!s.stats.neonSeriousWin },
   { id: "ach_gacha10", title: "運命の召喚士", desc: "ガチャを累計10回引く", reward: 150, check: (s) => (s.stats.gachaCount || 0) >= 10 },
   { id: "ach_lv10", title: "成長する魔法少女", desc: "いずれかのキャラをLv.10以上にする", reward: 150, check: (s) => Object.values(s.charData || {}).some(c => c.lv >= 10) },
   { id: "ach_awaken1", title: "さらなる高みへ", desc: "いずれかのキャラを1回以上覚醒する", reward: 200, check: (s) => Object.values(s.charData || {}).some(c => c.awaken >= 1) },
@@ -854,6 +900,19 @@ const TITLE_WORDS = [
   { word: "討伐", reqAch: "ach_stage8" },
 
   { word: "紡ぐ", reqAch: "ach_stage9" },
+
+  // ▼ 第10話クリア＆管理音々撃破実績で解放される単語
+  { word: "世界", reqAch: "ach_stage10" },
+  { word: "管理者", reqAch: "ach_stage10" },
+  { word: "出オチ", reqAch: "ach_neon_deochi" },
+  { word: "真面目に戦ってくれた", reqAch: "ach_neon_serious" },
+  { word: "人類諸君", reqAch: "ach_neon_serious" },
+  { word: "ありがとう。", reqAch: "ach_neon_serious" },
+
+  // ▼ 第1章コンプリート実績で解放される単語
+  { word: "第1章", reqAch: "ach_chapter1_complete" },
+  { word: "完遂", reqAch: "ach_chapter1_complete" },
+  { word: "物語", reqAch: "ach_chapter1_complete" },
 
   // ▼ ガチャ・育成・基本バトル実績
   { word: "運命", reqAch: "ach_gacha10" },
