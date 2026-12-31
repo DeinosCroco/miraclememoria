@@ -747,12 +747,12 @@ function executeAction(u, key, target) {
     } else if (u.normal.type === "razor_rift") {
       u.currentMp = Math.min(u.maxMp, u.currentMp + 5);
       const res = calcDamage(u, u.normal.power, target);
+      target.riftTurns = Math.max(target.riftTurns || 0, u.normal.turns || 1);
+      target.riftDmg = 60 + Math.floor(u.battleAtk * 1.2);
       if (res.evaded) {
-        setLog(`${u.name}の「${u.normal.name}」！ しかし ${target.name}にかわされた！（MP+5）`);
+        setLog(`${u.name}の「${u.normal.name}」！ 攻撃はかわされたが、空間を切り裂き裂け目(1T)を付与した！（MP+5）`);
       } else {
         target.currentHp -= res.dmg;
-        target.riftTurns = Math.max(target.riftTurns || 0, u.normal.turns || 1);
-        target.riftDmg = 60 + Math.floor(u.battleAtk * 1.2);
         const critText = res.isCrit ? "（会心！）" : "";
         setLog(`${u.name}の「${u.normal.name}」！ ${target.name}に ${res.dmg}ダメージ${critText}＆裂け目(1T)を付与！（MP+5）`);
       }
@@ -978,12 +978,12 @@ function executeAction(u, key, target) {
       }
       case "space_cut_single": {
         const res = calcDamage(u, skill.power, target);
+        target.riftTurns = Math.max(target.riftTurns || 0, skill.turns || 3);
+        target.riftDmg = 60 + Math.floor(u.battleAtk * 1.2);
         if (res.evaded) {
-          setLog(`${u.name}の「${skill.name}」！ しかし ${target.name}にかわされた！`);
+          setLog(`${u.name}の「${skill.name}」！ 攻撃はかわされたが、空間を切り裂き裂け目(3T)を付与した！`);
         } else {
           target.currentHp -= res.dmg;
-          target.riftTurns = Math.max(target.riftTurns || 0, skill.turns || 3);
-          target.riftDmg = 60 + Math.floor(u.battleAtk * 1.2);
           const critText = res.isCrit ? "（会心！）" : "";
           setLog(`${u.name}の「${skill.name}」！ ${target.name}に ${res.dmg}ダメージ${critText}＆裂け目(3T)を付与！`);
         }
@@ -994,12 +994,12 @@ function executeAction(u, key, target) {
         battle.enemies.forEach(e => {
           if (e.currentHp > 0) {
             const res = calcDamage(u, skill.power, e);
+            e.riftTurns = Math.max(e.riftTurns || 0, skill.turns || 1);
+            e.riftDmg = 60 + Math.floor(u.battleAtk * 1.2);
             if (res.evaded) {
-              msgs.push(`${e.name}にかわされた`);
+              msgs.push(`${e.name}にかわされたが裂け目付与`);
             } else {
               e.currentHp -= res.dmg;
-              e.riftTurns = Math.max(e.riftTurns || 0, skill.turns || 1);
-              e.riftDmg = 60 + Math.floor(u.battleAtk * 1.2);
               const critText = res.isCrit ? "（会心！）" : "";
               msgs.push(`${e.name}に${res.dmg}${critText}＋裂け目`);
             }
@@ -1091,10 +1091,14 @@ function executeAction(u, key, target) {
             let msgs = [`${u.name}が${target.name}をA面で叩いた！ ${yukiPrefix}空間が歪み全体攻撃が発生！`];
             aliveEnemies.forEach(e => {
               const res = calcDamage(u, 1.15, e);
-              e.currentHp -= res.dmg;
               e.riftTurns = Math.max(e.riftTurns || 0, 1);
               e.riftDmg = 60 + Math.floor(u.battleAtk * 1.2);
-              msgs.push(`${e.name}に${res.dmg}ダメージ＋裂け目`);
+              if (res.evaded) {
+                msgs.push(`${e.name}にかわされたが裂け目付与`);
+              } else {
+                e.currentHp -= res.dmg;
+                msgs.push(`${e.name}に${res.dmg}ダメージ＋裂け目`);
+              }
             });
             setLog(msgs.join(" "));
             break;
