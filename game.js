@@ -1349,6 +1349,12 @@ function applyDamageToUnit(unit, rawDmg, logPrefix, attackerEnemy, isCovering = 
         battle.totalDamageDealt += cDmg;
         attackerEnemy.currentHp = attackerEnemy.maxHp;
       }
+      //実績「ごめん、カウンターは聞いてない」
+      if (attackerEnemy.name === "管理音々") {
+        state.stats.neonCounter = true;
+        saveGame();
+      }
+
       counterMsg = ` ⚔️ ${unit.name}のカウンター反撃で ${cDmg}ダメージ！`;
     }
     return logPrefix + unit.name + "へのダメージは「全体維持」で無効化された！" + counterMsg + triggerRoseArmor();
@@ -1364,6 +1370,10 @@ function applyDamageToUnit(unit, rawDmg, logPrefix, attackerEnemy, isCovering = 
       if (battle.stage.isDamageChallenge) {
         battle.totalDamageDealt += cDmg;
         attackerEnemy.currentHp = attackerEnemy.maxHp;
+      }
+      if (attackerEnemy.name === "管理音々") {
+        state.stats.neonCounter = true;
+        saveGame();
       }
       counterMsg = ` ⚔️ カウンター反撃で ${cDmg}ダメージ！`;
     }
@@ -1405,6 +1415,7 @@ function applyDamageToUnit(unit, rawDmg, logPrefix, attackerEnemy, isCovering = 
 
   unit.currentHp -= dmg;
 
+  // 3. 通常ダメージを受けた時のカウンター処理
   let counterText = "";
   if (unit.currentHp > 0 && unit.buffs.counter > 0 && attackerEnemy && attackerEnemy.currentHp > 0) {
     const cMult = unit.ability.type === "chisato_passive" ? 2.0 : 1.0;
@@ -1413,6 +1424,10 @@ function applyDamageToUnit(unit, rawDmg, logPrefix, attackerEnemy, isCovering = 
     if (battle.stage.isDamageChallenge) {
       battle.totalDamageDealt += cDmg;
       attackerEnemy.currentHp = attackerEnemy.maxHp;
+    }
+    if (attackerEnemy.name === "管理音々") {
+      state.stats.neonCounter = true;
+      saveGame();
     }
     counterText = ` ⚔️ ${unit.name}のカウンター反撃で ${cDmg}ダメージ！`;
   }
