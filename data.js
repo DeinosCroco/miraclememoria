@@ -765,6 +765,7 @@ const TRAIN_DUNGEONS = [
 // 実績（ミッション）定義
 // ==========================================
 const ACHIEVEMENTS = [
+  // ▼ ストーリー実績
   { id: "ach_stage1", title: "はじめての勝利", desc: "第1話をクリアする", reward: 100, check: (s) => s.clearedStage >= 1 },
   { id: "ach_stage3", title: "月夜の決着", desc: "第3話をクリアする", reward: 200, check: (s) => s.clearedStage >= 3 },
   { id: "ach_stage4", title: "迷いの森の踏破者", desc: "第4話をクリアする", reward: 300, check: (s) => s.clearedStage >= 4 },
@@ -781,28 +782,12 @@ const ACHIEVEMENTS = [
     reward: 2000,
     check: (s) => (s.clearedStage || 0) >= 10
   },
-  { id: "ach_neon_deochi", title: "出オチ", desc: "超回避が解除される前に管理音々を撃破する", reward: 500, secret: true, hideTitle: true, check: (s) => !!s.stats.neonDeochi },
-  { id: "ach_neon_serious", title: "真面目に戦ってくれた人類諸君、ありがとう。", desc: "超回避が解除された後に管理音々を撃破する", reward: 800, secret: true, hideTitle: true, check: (s) => !!s.stats.neonSeriousWin },
+  // ▼ 育成、バトル実績
   { id: "ach_gacha10", title: "運命の召喚士", desc: "ガチャを累計10回引く", reward: 150, check: (s) => (s.stats.gachaCount || 0) >= 10 },
   { id: "ach_lv10", title: "成長する魔法少女", desc: "いずれかのキャラをLv.10以上にする", reward: 150, check: (s) => Object.values(s.charData || {}).some(c => c.lv >= 10) },
   { id: "ach_awaken1", title: "さらなる高みへ", desc: "いずれかのキャラを1回以上覚醒する", reward: 200, check: (s) => Object.values(s.charData || {}).some(c => c.awaken >= 1) },
   { id: "ach_duet1", title: "心の共鳴", desc: "魔法重奏《マギアハルモニア》を1回発動する", reward: 200, check: (s) => (s.stats.duetCount || 0) >= 1 },
-  { id: "ach_sleep_evade", title: "すごい寝相", desc: "メイリンが眠った状態で攻撃を回避する", reward: 200, secret: true, check: (s) => !!s.stats.sleepEvade },
-  { id: "ach_nurikabe", title: "ぬりかべだ！！！", desc: "不可視状態のマナが仲間を庇う", reward: 200, secret: true, check: (s) => !!s.stats.nurikabe },
-  { id: "ach_no_hit", title: "当たらなければどうということはない", desc: "庇ったマナが攻撃を回避する", reward: 200, secret: true, check: (s) => !!s.stats.coverEvade },
-  { id: "ach_nikuman2", title: "オカワリ！", desc: "メイリンが1バトル中に2回以上肉まんを使う", reward: 200, secret: true, check: (s) => !!s.stats.nikuman2 },
-  { id: "ach_shy_momoko", title: "はずかしいよお🫣", desc: "ももこが自分自身に認識阻害を使用する", reward: 200, secret: true, check: (s) => !!s.stats.shyMomoko },
-  { id: "ach_cute_mana", title: "ねえ、可愛いでしょ？", desc: "マナでミラーリアの攻撃を反射する", reward: 300, secret: true, hideTitle: true, check: (s) => !!s.stats.cuteMana },
-  { id: "ach_stage5_nomana", title: "逆張り編成", desc: "第5話をマナを編成せずにクリアする", reward: 1000, check: (s) => !!s.stats.stage5NoMana }, // ← カンマ「,」確認
   { id: "ach_yuki_join", title: "よろしくね", desc: "魔法の断片交換所で「ゆき」を仲間にする", reward: 300, secret: true, hideTitle: true, check: (s) => s.ownedIds.includes("c006") }, 
-  { id: "ach_yuki_urouro", title: "うろうろ", desc: "ゆきが一度も行動せず、うろうろするだけで戦闘に勝利する", reward: 300, secret: true, check: (s) => !!s.stats.yukiUrouroWin },
-  { id: "ach_kokone_tired", title: "ごめん、疲れちゃった…", desc: "ここねが通常攻撃を6回使用して戦線離脱する", reward: 300, secret: true, hideTitle: true, check: (s) => !!s.stats.kokoneTired },
-  { id: "ach_kokone_kill", title: "やった！倒せたよ！", desc: "ここねの攻撃で敵にとどめを刺す", reward: 300, secret: true, hideTitle: true, check: (s) => !!s.stats.kokoneKill },
-  { id: "ach_azusa_execute", title: "迅速な処理", desc: "あずさの「実行：処理」で敵を即死させる", reward: 300, secret: true, check: (s) => !!s.stats.azusaExecute },
-  { id: "ach_chisato_burst", title: "限界突破の代償", desc: "チサトのMPが尽き、蓄積ダメージの反動で戦闘不能になる", reward: 300, secret: true, check: (s) => !!s.stats.chisatoBurstDown },
-  { id: "ach_chisato_throw", title: "溜め込んだ一撃", desc: "蓄積ダメージ1000以上の状態でチサトの「投げつける」を使用する", reward: 300, secret: true, check: (s) => !!s.stats.chisatoMaxThrow },
-  { id: "ach_yuuhi_rift_kill", title: "次元の残響", desc: "「裂け目」の継続ダメージで敵にとどめを刺す", reward: 300, secret: true, check: (s) => !!s.stats.yuuhiRiftKill },
-  { id: "ach_yuuhi_rose_kill", title: "棘の返礼", desc: "「薔薇の鎧」の反撃ダメージで敵にとどめを刺す", reward: 300, secret: true, check: (s) => !!s.stats.yuuhiRoseKill },
   {
     id: "ach_miraiyoumaker",
     title: "ミライユメイカー",
@@ -810,6 +795,30 @@ const ACHIEVEMENTS = [
     reward: 1000,
     check: (s) => ["c001","c002","c003","c004","c005","c006","c007","c008","c009","c010","c011"].every(id => (s.ownedIds || []).includes(id))
   },
+  // ▼ ボスギミック実績
+  { id: "ach_cute_mana", title: "ねえ、可愛いでしょ？", desc: "マナでミラーリアの攻撃を反射する", reward: 300, secret: true, hideTitle: true, check: (s) => !!s.stats.cuteMana },
+  { id: "ach_stage5_nomana", title: "逆張り編成", desc: "第5話をマナを編成せずにクリアする", reward: 1000, check: (s) => !!s.stats.stage5NoMana }, // ← カンマ「,」確認
+  { id: "ach_neon_deochi", title: "出オチ", desc: "超回避が解除される前に管理音々を撃破する", reward: 500, secret: true, hideTitle: true, check: (s) => !!s.stats.neonDeochi },
+  { id: "ach_neon_serious", title: "真面目に戦ってくれた人類諸君、ありがとう。", desc: "超回避が解除された後に管理音々を撃破する", reward: 800, secret: true, hideTitle: true, check: (s) => !!s.stats.neonSeriousWin },
+  { id: "ach_neon_reflect", title: "得意なんだよね、自爆", desc: "管理音々の攻撃を反射してダメージを与える", reward: 500, secret: false, hideTitle: true, check: (s) => !!s.stats.neonReflect },
+  { id: "ach_neon_counter", title: "ごめん、カウンターは聞いてない", desc: "管理音々にカウンターでダメージを与える", reward: 500, secret: false, hideTitle: true, check: (s) => !!s.stats.neonCounter },
+  { id: "ach_neon_rift", title: "え、なにこれ痛ッ", desc: "管理音々に裂け目の継続ダメージを与える", reward: 500, secret: false, hideTitle: true, check: (s) => !!s.stats.neonRift },
+  // ▼ キャラクターギミック実績
+  { id: "ach_sleep_evade", title: "すごい寝相", desc: "メイリンが眠った状態で攻撃を回避する", reward: 200, secret: true, check: (s) => !!s.stats.sleepEvade },
+  { id: "ach_nurikabe", title: "ぬりかべだ！！！", desc: "不可視状態のマナが仲間を庇う", reward: 200, secret: true, check: (s) => !!s.stats.nurikabe },
+  { id: "ach_no_hit", title: "当たらなければどうということはない", desc: "庇ったマナが攻撃を回避する", reward: 200, secret: true, check: (s) => !!s.stats.coverEvade },
+  { id: "ach_nikuman2", title: "オカワリ！", desc: "メイリンが1バトル中に2回以上肉まんを使う", reward: 200, secret: true, check: (s) => !!s.stats.nikuman2 },
+  { id: "ach_shy_momoko", title: "はずかしいよお🫣", desc: "ももこが自分自身に認識阻害を使用する", reward: 200, secret: true, check: (s) => !!s.stats.shyMomoko },
+  { id: "ach_yuki_urouro", title: "うろうろ", desc: "ゆきが一度も行動せず、うろうろするだけで戦闘に勝利する", reward: 300, secret: true, check: (s) => !!s.stats.yukiUrouroWin },
+  { id: "ach_kokone_tired", title: "ごめん、疲れちゃった…", desc: "ここねが通常攻撃を6回使用して戦線離脱する", reward: 300, secret: true, hideTitle: true, check: (s) => !!s.stats.kokoneTired },
+  { id: "ach_kokone_kill", title: "やった！倒せたよ！", desc: "ここねの攻撃で敵にとどめを刺す", reward: 300, secret: true, hideTitle: true, check: (s) => !!s.stats.kokoneKill },
+  { id: "ach_kokone_solo", title: "パワー系はじめました", desc: "ここね単騎（1人編成）でクエストをクリアする", reward: 500, secret: true, check: (s) => !!s.stats.kokoneSoloWin },
+  { id: "ach_azusa_execute", title: "迅速な処理", desc: "あずさの「実行：処理」で敵を即死させる", reward: 300, secret: true, check: (s) => !!s.stats.azusaExecute },
+  { id: "ach_chisato_burst", title: "限界突破の代償", desc: "チサトのMPが尽き、蓄積ダメージの反動で戦闘不能になる", reward: 300, secret: true, check: (s) => !!s.stats.chisatoBurstDown },
+  { id: "ach_chisato_throw", title: "溜め込んだ一撃", desc: "蓄積ダメージ1000以上の状態でチサトの「投げつける」を使用する", reward: 300, secret: true, check: (s) => !!s.stats.chisatoMaxThrow },
+  { id: "ach_yuuhi_rift_kill", title: "次元の残響", desc: "「裂け目」の継続ダメージで敵にとどめを刺す", reward: 300, secret: true, check: (s) => !!s.stats.yuuhiRiftKill },
+  { id: "ach_yuuhi_rose_kill", title: "棘の返礼", desc: "「薔薇の鎧」の反撃ダメージで敵にとどめを刺す", reward: 300, secret: true, check: (s) => !!s.stats.yuuhiRoseKill },
+
   {
     id: "ach_misumi_stun",
     title: "心揺さぶる一撃",
@@ -908,6 +917,13 @@ const TITLE_WORDS = [
   { word: "真面目に戦ってくれた", reqAch: "ach_neon_serious" },
   { word: "人類諸君", reqAch: "ach_neon_serious" },
   { word: "ありがとう。", reqAch: "ach_neon_serious" },
+  { word: "得意なんだよね", reqAch: "ach_neon_reflect" },
+  { word: "自爆", reqAch: "ach_neon_reflect" },
+
+  { word: "ごめん", reqAch: "ach_neon_counter" },
+  { word: "カウンターは聞いてない", reqAch: "ach_neon_counter" },
+
+  { word: "え、なにこれ痛ッ", reqAch: "ach_neon_rift" },
 
   // ▼ 第1章コンプリート実績で解放される単語
   { word: "第1章", reqAch: "ach_chapter1_complete" },
@@ -962,6 +978,9 @@ const TITLE_WORDS = [
 
   { word: "棘", reqAch: "ach_yuuhi_rose_kill" },
   { word: "返礼", reqAch: "ach_yuuhi_rose_kill" },
+
+  { word: "パワー系", reqAch: "ach_kokone_solo" },
+  { word: "はじめました", reqAch: "ach_kokone_solo" },
 
   { word: "ミライユメイカー", reqAch: "ach_miraiyoumaker" },
 

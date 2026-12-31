@@ -1172,6 +1172,10 @@ function checkStageClear() {
     }
 
     setTimeout(() => {
+      // 実績「パワー系はじめました」：ここね(c007)単騎（1人編成）でクエストをクリア
+      if (battle.units.length === 1 && battle.units[0].id === "c007") {
+        state.stats.kokoneSoloWin = true;
+      }
       // 実績「うろうろ」：ゆき(c006)が編成されており、一度も行動(actedCount === 0)せずに勝利した
       const yukiUnit = battle.units.find(u => u.id === "c006");
       if (yukiUnit && (yukiUnit.actedCount || 0) === 0) {
@@ -1321,6 +1325,11 @@ function applyDamageToUnit(unit, rawDmg, logPrefix, attackerEnemy, isCovering = 
         attackerEnemy.currentHp = attackerEnemy.maxHp;
       } else if (attackerEnemy.currentHp <= 0) {
         state.stats.yuuhiRoseKill = true;
+        saveGame();
+      }
+      //実績「得意なんだよね、自爆」
+      if (attackerEnemy.name === "管理音々") {
+        state.stats.neonReflect = true;
         saveGame();
       }
       return ` 🌹薔薇の鎧が牙を剥き ${attackerEnemy.name}に ${roseDmg}ダメージ！`;
@@ -1550,6 +1559,13 @@ function enemyTurn() {
             state.stats.cuteMana = true;
             saveGame();
           }
+
+          // 実績「得意なんだよね、自爆」
+          if (enemy.name === "管理音々") {
+            state.stats.neonReflect = true;
+            saveGame();
+          }
+
         } else {
           msgs.push(applyDamageToUnit(u, rawDmg, "", enemy));
         }
@@ -1666,6 +1682,11 @@ function endEnemyTurnCleanup() {
         e.currentHp = e.maxHp;
       } else if (e.currentHp <= 0) {
         state.stats.yuuhiRiftKill = true;
+        saveGame();
+      }
+      //実績「え、なにこれ痛ッ」
+      if (e.name === "管理音々") {
+        state.stats.neonRift = true;
         saveGame();
       }
       e.riftTurns--;
@@ -2419,9 +2440,12 @@ function renderAchieveScreen() {
       btnHtml = '<button class="btn-claim" onclick="claimAchievement(\'' + ach.id + '\')">💎' + ach.reward + ' 受取</button>';
     }
 
-    const isHidden = ach.secret && !isDone && !isClaimed;
-    const displayTitle = (isHidden && ach.hideTitle) ? "？？？" : ach.title;
-    const displayDesc = isHidden ? "？？？" : ach.desc;
+    const isUnlocked = ach.check(state);
+    const isTitleHidden = !isUnlocked && ach.hideTitle;
+    const isDescHidden = !isUnlocked && ach.secret;
+
+    const displayTitle = isTitleHidden ? "？？？" : ach.title;
+    const displayDesc = isDescHidden ? "？？？" : ach.desc;
 
     return '<div class="' + rowClass + '">' +
       '<div>' +
