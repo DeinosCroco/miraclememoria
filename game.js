@@ -1787,7 +1787,13 @@ function endEnemyTurnCleanup() {
     if (u.buffs.counter > 0) u.buffs.counter--;
   });
 
+  if (typeof riftLogs !== "undefined" && riftLogs.length > 0) {
+    setLog(riftLogs.join(" "));
+  }
   updateBattleUI();
+
+  // 裂け目などの継続ダメージで敵を全滅させた場合の勝利判定
+  if (checkStageClear()) return;
 
   // 蓄積ダメージ等で味方が全滅していないかチェック
   if (battle.units.every(u => u.currentHp <= 0)) {
